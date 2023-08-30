@@ -1,0 +1,6 @@
+set(glad_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/glad")
+add_library(archetra_render_gl STATIC src/render.cpp "${glad_dir}/src/gl.c")
+add_library(Archetra::RenderGL ALIAS archetra_render_gl)
+archetra_enable_warnings(archetra_render_gl)
+target_compile_features(archetra_render_gl PUBLIC cxx_std_20)
+target_include_directories(archetra_render_gl PUBLIC include PRIVATE "${glad_dir}/include")

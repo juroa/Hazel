@@ -1,0 +1,140 @@
+#include <archetra/platform_glfw/window.hpp>
+
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+
+namespace archetra::platform {
+namespace {
+
+bool session_active = false; // Main thread only.
+
+// GLFW retains the last error until read. Clear it before attributing a
+// failure to a particular call, even if a native caller left it pending.
+void check_error(const char* operation)
+{
+    const char* description = nullptr;
+    const int code = glfwGetError(&description);
+    if (code != GLFW_NO_ERROR) {
+        throw std::runtime_error(std::string(operation) + " (GLFW " + std::to_string(code)
+                                 + "): " + (description ? description : "unknown error"));
+    }
+}
+
+void report_diagnostic() noexcept
+{
+    const char* description = nullptr;
+    const int code = glfwGetError(&description);
+    if (code != GLFW_NO_ERROR)
+        std::fprintf(stderr, "GLFW %d: %s\n", code, description ? description : "unknown error");
+}
+
+} // namespace
+
+Session::Session()
+{
+    if (session_active)
+        throw std::logic_error("A GLFW Session is already active");
+
+    glfwGetError(nullptr);
+    if (!glfwInit()) {
+        check_error("glfwInit");
+        throw std::runtime_error("glfwInit failed");
+    }
+    session_active = true;
+    report_diagnostic();
+}
+
+Session::~Session()
+{
+    glfwTerminate();
+    session_active = false;
+}
+
+void Session::poll_events() const
+{
+    glfwGetError(nullptr);
+    glfwPollEvents();
+    report_diagnostic();
+}
+
+void Session::wait_events() const
+{
+    glfwGetError(nullptr);
+    glfwWaitEvents();
+    report_diagnostic();
+}
+
+Window::Window(Session&, int width, int height, const char* title)
+{
+    if (!title || width <= 0 || height <= 0)
+        throw std::invalid_argument("Window needs a title and positive dimensions");
+
+    glfwGetError(nullptr);
+    glfwDefaultWindowHints();
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    check_error("GLFW context hints");
+
+    handle_ = glfwCreateWindow(width, height, title, nullptr, nullptr);
+    if (!handle_) {
+        check_error("glfwCreateWindow (OpenGL 3.3 core)");
+        throw std::runtime_error("glfwCreateWindow returned null");
+    }
+    report_diagnostic();
+}
+
+Window::~Window()
+{
+    glfwDestroyWindow(handle_);
+}
+
+void Window::make_current()
+{
+    glfwGetError(nullptr);
+    glfwMakeContextCurrent(handle_);
+    if (glfwGetCurrentContext() != handle_) {
+        check_error("glfwMakeContextCurrent");
+        throw std::runtime_error("GLFW did not make the requested context current");
+    }
+    report_diagnostic();
+    glfwSwapInterval(1);
+    report_diagnostic();
+}
+
+bool Window::should_close() const
+{
+    return glfwWindowShouldClose(handle_) == GLFW_TRUE;
+}
+
+FramebufferSize Window::framebuffer_size() const
+{
+    FramebufferSize size{};
+    glfwGetError(nullptr);
+    glfwGetFramebufferSize(handle_, &size.width, &size.height);
+    check_error("glfwGetFramebufferSize");
+    return size;
+}
+
+void Window::swap_buffers()
+{
+    glfwGetError(nullptr);
+    glfwSwapBuffers(handle_);
+    check_error("glfwSwapBuffers");
+}
+
+GlProc get_gl_proc_address(const char* name) noexcept
+{
+    if (!name)
+        return nullptr;
+    const auto proc = glfwGetProcAddress(name);
+    if (!proc)
+        glfwGetError(nullptr); // The null result already conveys failure.
+    return proc;
+}
+
+} // namespace archetra::platform
