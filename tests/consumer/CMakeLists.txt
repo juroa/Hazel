@@ -3,7 +3,18 @@ project(ArchetraConsumer LANGUAGES CXX)
 
 add_subdirectory(../.. archetra-build)
 
+if(TARGET Archetra::Math)
+    add_executable(consumer_math ../math_checks.cpp)
+    target_link_libraries(consumer_math PRIVATE Archetra::Math)
+endif()
 if(TARGET Archetra::PlatformGLFW AND TARGET Archetra::RenderGL)
     add_executable(consumer_triangle ../../examples/hello_triangle/main.cpp)
     target_link_libraries(consumer_triangle PRIVATE Archetra::PlatformGLFW Archetra::RenderGL)
+    if(TARGET Archetra::Math)
+        add_executable(consumer_cubes ../../examples/rotating_cubes/main.cpp)
+        target_link_libraries(consumer_cubes PRIVATE Archetra::Math Archetra::PlatformGLFW Archetra::RenderGL)
+        add_executable(consumer_squares ../../examples/collect_squares/main.cpp
+                                        ../../examples/collect_squares/game.cpp)
+        target_link_libraries(consumer_squares PRIVATE Archetra::Math Archetra::PlatformGLFW Archetra::RenderGL)
+    endif()
 endif()

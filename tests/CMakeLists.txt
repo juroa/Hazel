@@ -1,3 +1,16 @@
+add_executable(collect_squares_checks collect_squares_checks.cpp ../examples/collect_squares/game.cpp)
+archetra_enable_warnings(collect_squares_checks)
+target_compile_features(collect_squares_checks PRIVATE cxx_std_20)
+target_include_directories(collect_squares_checks PRIVATE ../examples/collect_squares)
+add_test(NAME collect_squares_checks COMMAND collect_squares_checks)
+
+if(ARCHETRA_BUILD_MATH)
+    add_executable(math_checks math_checks.cpp)
+    archetra_enable_warnings(math_checks)
+    target_link_libraries(math_checks PRIVATE Archetra::Math)
+    add_test(NAME math_checks COMMAND math_checks)
+endif()
+
 if(ARCHETRA_BUILD_RENDER_GL)
     add_executable(render_checks render_checks.cpp)
     archetra_enable_warnings(render_checks)
@@ -8,7 +21,7 @@ endif()
 if(ARCHETRA_BUILD_PLATFORM_GLFW AND ARCHETRA_BUILD_RENDER_GL)
     add_executable(graphics_checks graphics_checks.cpp)
     archetra_enable_warnings(graphics_checks)
-    # Link glfw directly to post wakeup events during window checks.
+    # Link glfw directly to exercise resize and key callbacks without OS event timing.
     target_link_libraries(graphics_checks PRIVATE Archetra::PlatformGLFW Archetra::RenderGL glfw)
     # Inspect native driver state with the same glad table already in RenderGL.
     target_include_directories(graphics_checks PRIVATE ../third_party/glad/include)

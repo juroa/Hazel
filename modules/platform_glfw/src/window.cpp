@@ -6,11 +6,19 @@
 #include <cstdio>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace archetra::platform {
 namespace {
 
 bool session_active = false; // Main thread only.
+
+// Same order as Key. Keep native codes out of the public interface.
+constexpr std::array key_codes{
+    GLFW_KEY_W, GLFW_KEY_A, GLFW_KEY_S, GLFW_KEY_D,
+    GLFW_KEY_UP, GLFW_KEY_LEFT, GLFW_KEY_DOWN, GLFW_KEY_RIGHT, GLFW_KEY_R
+};
+static_assert(key_codes.size() == static_cast<std::size_t>(Key::count));
 
 // GLFW retains the last error until read. Clear it before attributing a
 // failure to a particular call, even if a native caller left it pending.
@@ -85,6 +93,18 @@ Window::Window(Session&, int width, int height, const char* title)
         check_error("glfwCreateWindow (OpenGL 3.3 core)");
         throw std::runtime_error("glfwCreateWindow returned null");
     }
+    glfwSetWindowUserPointer(handle_, this);
+    glfwSetKeyCallback(handle_, [](GLFWwindow* handle, int key, int, int action, int) noexcept {
+        if (action != GLFW_PRESS)
+            return;
+        auto* window = static_cast<Window*>(glfwGetWindowUserPointer(handle));
+        for (std::size_t i = 0; i < key_codes.size(); ++i) {
+            if (key_codes[i] == key) {
+                window->pressed_[i] = true;
+                break;
+            }
+        }
+    });
     report_diagnostic();
 }
 
@@ -125,6 +145,25 @@ void Window::swap_buffers()
     glfwGetError(nullptr);
     glfwSwapBuffers(handle_);
     check_error("glfwSwapBuffers");
+}
+
+void Window::set_title(const char* title)
+{
+    if (!title)
+        throw std::invalid_argument("Window title cannot be null");
+    glfwGetError(nullptr);
+    glfwSetWindowTitle(handle_, title);
+    check_error("glfwSetWindowTitle");
+}
+
+bool Window::key_down(Key key) const
+{
+    return glfwGetKey(handle_, key_codes.at(static_cast<std::size_t>(key))) == GLFW_PRESS;
+}
+
+bool Window::take_key_press(Key key)
+{
+    return std::exchange(pressed_.at(static_cast<std::size_t>(key)), false);
 }
 
 GlProc get_gl_proc_address(const char* name) noexcept

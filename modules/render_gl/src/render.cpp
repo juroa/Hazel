@@ -129,6 +129,21 @@ Program Program::from_glsl(std::string_view vertex, std::string_view fragment)
     return program;
 }
 
+void Program::set_mat4(const char* name, std::span<const float, 16> values) const
+{
+    require_initialized();
+    assert(id_);
+    if (!name || !*name)
+        throw std::invalid_argument("Expected a matrix uniform name");
+
+    const GLint location = glGetUniformLocation(id_, name);
+    if (location < 0)
+        throw std::invalid_argument(std::string("Missing active uniform: ") + name);
+    glUseProgram(id_);
+    glUniformMatrix4fv(location, 1, GL_FALSE, values.data());
+    check_errors("Matrix uniform upload");
+}
+
 Program::~Program()
 {
     if (!id_)
@@ -153,6 +168,17 @@ Program& Program::operator=(Program&& other) noexcept
 
 Mesh Mesh::from_vertices(std::span<const Vertex> triangles)
 {
+    return upload(triangles, 2);
+}
+
+Mesh Mesh::from_vertices_3d(std::span<const Vertex3D> triangles)
+{
+    return upload(triangles, 3);
+}
+
+template<class V>
+Mesh Mesh::upload(std::span<const V> triangles, int position_components)
+{
     require_initialized();
     if (triangles.empty() || triangles.size() % 3 != 0)
         throw std::invalid_argument("Mesh requires one or more complete triangles");
@@ -175,10 +201,10 @@ Mesh Mesh::from_vertices(std::span<const Vertex> triangles)
     check_errors("Vertex upload");
 
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+    glVertexAttribPointer(0, position_components, GL_FLOAT, GL_FALSE, sizeof(V), nullptr);
     glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                          reinterpret_cast<const void*>(offsetof(Vertex, r)));
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(V),
+                          reinterpret_cast<const void*>(offsetof(V, r)));
     check_errors("Vertex layout");
     return mesh;
 }
@@ -207,7 +233,7 @@ Mesh& Mesh::operator=(Mesh&& other) noexcept
     return *this;
 }
 
-bool begin_frame(int width_pixels, int height_pixels, ClearColor clear)
+bool begin_frame(int width_pixels, int height_pixels, ClearColor clear, DepthTest depth)
 {
     if (width_pixels < 0 || height_pixels < 0)
         throw std::invalid_argument("Negative framebuffer dimension");
@@ -218,12 +244,26 @@ bool begin_frame(int width_pixels, int height_pixels, ClearColor clear)
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, width_pixels, height_pixels);
     glDisable(GL_SCISSOR_TEST);
-    glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glClearColor(clear.r, clear.g, clear.b, clear.a);
-    glClear(GL_COLOR_BUFFER_BIT);
+    if (depth == DepthTest::less) {
+        GLint bits = 0;
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_DEPTH,
+                                              GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &bits);
+        if (bits == 0)
+            throw std::runtime_error("Depth testing requires a default framebuffer with depth");
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
+        glDepthRange(0, 1);
+        glClearDepth(1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    } else {
+        glDisable(GL_DEPTH_TEST);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
     return true;
 }
 

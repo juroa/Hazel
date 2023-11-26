@@ -1,0 +1,5 @@
+add_library(archetra_math STATIC src/math.cpp)
+add_library(Archetra::Math ALIAS archetra_math)
+archetra_enable_warnings(archetra_math)
+target_compile_features(archetra_math PUBLIC cxx_std_20)
+target_include_directories(archetra_math PUBLIC include)
