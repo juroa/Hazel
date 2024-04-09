@@ -1,0 +1,5 @@
+add_library(archetra_ecs STATIC src/world.cpp)
+add_library(Archetra::ECS ALIAS archetra_ecs)
+archetra_enable_warnings(archetra_ecs)
+target_compile_features(archetra_ecs PUBLIC cxx_std_20)
+target_include_directories(archetra_ecs PUBLIC include)

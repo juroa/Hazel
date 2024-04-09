@@ -3,6 +3,10 @@ project(ArchetraConsumer LANGUAGES CXX)
 
 add_subdirectory(../.. archetra-build)
 
+if(TARGET Archetra::ECS)
+    add_executable(consumer_ecs ../../examples/ecs_particles/main.cpp)
+    target_link_libraries(consumer_ecs PRIVATE Archetra::ECS)
+endif()
 if(TARGET Archetra::Math)
     add_executable(consumer_math ../math_checks.cpp)
     target_link_libraries(consumer_math PRIVATE Archetra::Math)
