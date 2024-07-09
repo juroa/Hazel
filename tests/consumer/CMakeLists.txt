@@ -3,6 +3,10 @@ project(ArchetraConsumer LANGUAGES CXX)
 
 add_subdirectory(../.. archetra-build)
 
+if(TARGET Archetra::Spatial)
+    add_executable(consumer_spatial ../../examples/spatial_arm/main.cpp)
+    target_link_libraries(consumer_spatial PRIVATE Archetra::Spatial)
+endif()
 if(TARGET Archetra::ECS)
     add_executable(consumer_ecs ../../examples/ecs_particles/main.cpp)
     target_link_libraries(consumer_ecs PRIVATE Archetra::ECS)

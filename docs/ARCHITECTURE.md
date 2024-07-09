@@ -8,6 +8,7 @@ Archetra is split into small C++20 static libraries instead of one big engine ru
 | [Archetra::RenderGL](../modules/render_gl/include/archetra/render_gl/render.hpp) | `ARCHETRA_BUILD_RENDER_GL` | Bundled glad (OpenGL 3.3 core) |
 | [Archetra::Math](../modules/math/include/archetra/math/math.hpp) | `ARCHETRA_BUILD_MATH` | C++20 stdlib |
 | [Archetra::ECS](../modules/ecs/include/archetra/ecs/world.hpp) | `ARCHETRA_BUILD_ECS` | C++20 stdlib (RTTI) |
+| [Archetra::Spatial](../modules/spatial/include/archetra/spatial/spatial.hpp) | `ARCHETRA_BUILD_SPATIAL` | `Archetra::Math` |
 
 ## Windowing and OpenGL
 
@@ -26,3 +27,9 @@ Archetra is split into small C++20 static libraries instead of one big engine ru
 [World](../modules/ecs/src/world.cpp) is a single-threaded archetype store. An [Entity](../modules/ecs/include/archetra/ecs/entity.hpp) packs a slot index and a generation counter so recycled slots reject old handles. Archetypes are keyed by sorted `std::type_index` lists with dense `std::vector<T>` columns.
 
 Adding or removing a component reserves space in the target table before moving rows across, so failed allocations do not corrupt live entities. Structural calls (`create`, `destroy`, `emplace`, `remove`) can move rows and are blocked while `each<...>()` is running; queue them up and apply after the query (see [ecs_particles](../examples/ecs_particles/main.cpp)).
+
+## Spatial Hierarchies
+
+`Spatial` works on a flat `std::span<const spatial::Node>` (parent index or `no_parent`, plus an affine `Mat4`) without tying transforms to a node base class or to `ECS`. `compute_world_transforms` walks parents before children iteratively, rejects cycles, and returns world matrices in input order.
+
+`reparented_node` returns an updated `Node` without touching the input span. `keep_local` leaves the local matrix alone; `keep_world` solves for a new local matrix in `double` with partial-pivoting Gauss-Jordan ([spatial.cpp](../modules/spatial/src/spatial.cpp)) and throws `std::domain_error` if the new parent is singular or too ill-conditioned to hold the world pose in `float`.

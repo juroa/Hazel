@@ -1,0 +1,6 @@
+add_library(archetra_spatial STATIC src/spatial.cpp)
+add_library(Archetra::Spatial ALIAS archetra_spatial)
+archetra_enable_warnings(archetra_spatial)
+target_compile_features(archetra_spatial PUBLIC cxx_std_20)
+target_include_directories(archetra_spatial PUBLIC include)
+target_link_libraries(archetra_spatial PUBLIC Archetra::Math)
