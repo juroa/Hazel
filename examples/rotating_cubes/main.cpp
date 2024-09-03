@@ -1,5 +1,5 @@
 #include "motion.hpp"
-#include "cube.hpp"
+#include "../opengl/cube.hpp"
 #include <archetra/math/math.hpp>
 #include <archetra/platform_glfw/window.hpp>
 #include <archetra/render_gl/render.hpp>

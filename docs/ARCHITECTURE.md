@@ -33,3 +33,7 @@ Adding or removing a component reserves space in the target table before moving 
 `Spatial` works on a flat `std::span<const spatial::Node>` (parent index or `no_parent`, plus an affine `Mat4`) without tying transforms to a node base class or to `ECS`. `compute_world_transforms` walks parents before children iteratively, rejects cycles, and returns world matrices in input order.
 
 `reparented_node` returns an updated `Node` without touching the input span. `keep_local` leaves the local matrix alone; `keep_world` solves for a new local matrix in `double` with partial-pivoting Gauss-Jordan ([spatial.cpp](../modules/spatial/src/spatial.cpp)) and throws `std::domain_error` if the new parent is singular or too ill-conditioned to hold the world pose in `float`.
+
+## Using ECS and Spatial Together
+
+`ECS` and `Spatial` do not link each other. [hierarchy.cpp](../examples/ecs_hierarchy/hierarchy.cpp) bridges them with a small `SpatialTransform` component (`Mat4 local` + `std::optional<Entity> parent`), mapping live entities to temporary `NodeIndex` slots when building a snapshot. [interactive_assembly](../examples/interactive_assembly/assembly.cpp) runs a 60 Hz jointed arm and uses `keep_world` reparenting to grab and release a block in place.

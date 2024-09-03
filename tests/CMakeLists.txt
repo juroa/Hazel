@@ -30,6 +30,22 @@ if(ARCHETRA_BUILD_SPATIAL)
     endforeach()
 endif()
 
+if(ARCHETRA_BUILD_ECS AND ARCHETRA_BUILD_SPATIAL)
+    add_executable(ecs_spatial_checks ecs_spatial_checks.cpp ../examples/ecs_hierarchy/hierarchy.cpp)
+    archetra_enable_warnings(ecs_spatial_checks)
+    target_include_directories(ecs_spatial_checks PRIVATE ../examples/ecs_hierarchy)
+    target_link_libraries(ecs_spatial_checks PRIVATE Archetra::ECS Archetra::Spatial)
+    add_test(NAME ecs_spatial_checks COMMAND ecs_spatial_checks)
+
+    add_executable(interactive_assembly_checks interactive_assembly_checks.cpp
+        ../examples/interactive_assembly/assembly.cpp ../examples/ecs_hierarchy/hierarchy.cpp)
+    archetra_enable_warnings(interactive_assembly_checks)
+    target_include_directories(interactive_assembly_checks PRIVATE
+        ../examples/interactive_assembly ../examples/ecs_hierarchy)
+    target_link_libraries(interactive_assembly_checks PRIVATE Archetra::ECS Archetra::Spatial Archetra::Math)
+    add_test(NAME interactive_assembly_checks COMMAND interactive_assembly_checks)
+endif()
+
 if(ARCHETRA_BUILD_RENDER_GL)
     add_executable(render_checks render_checks.cpp)
     archetra_enable_warnings(render_checks)
