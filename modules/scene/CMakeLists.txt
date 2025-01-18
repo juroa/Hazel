@@ -1,0 +1,6 @@
+add_library(archetra_scene STATIC src/document.cpp src/file.cpp)
+add_library(Archetra::Scene ALIAS archetra_scene)
+archetra_enable_warnings(archetra_scene)
+target_compile_features(archetra_scene PUBLIC cxx_std_20)
+target_include_directories(archetra_scene PUBLIC include)
+target_link_libraries(archetra_scene PUBLIC Archetra::Spatial)

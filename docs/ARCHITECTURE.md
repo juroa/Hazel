@@ -9,6 +9,7 @@ Archetra is split into small C++20 static libraries instead of one big engine ru
 | [Archetra::Math](../modules/math/include/archetra/math/math.hpp) | `ARCHETRA_BUILD_MATH` | C++20 stdlib |
 | [Archetra::ECS](../modules/ecs/include/archetra/ecs/world.hpp) | `ARCHETRA_BUILD_ECS` | C++20 stdlib (RTTI) |
 | [Archetra::Spatial](../modules/spatial/include/archetra/spatial/spatial.hpp) | `ARCHETRA_BUILD_SPATIAL` | `Archetra::Math` |
+| [Archetra::Scene](../modules/scene/include/archetra/scene/scene.hpp) | `ARCHETRA_BUILD_SCENE` | `Archetra::Spatial` |
 
 ## Windowing and OpenGL
 
@@ -37,3 +38,19 @@ Adding or removing a component reserves space in the target table before moving 
 ## Using ECS and Spatial Together
 
 `ECS` and `Spatial` do not link each other. [hierarchy.cpp](../examples/ecs_hierarchy/hierarchy.cpp) bridges them with a small `SpatialTransform` component (`Mat4 local` + `std::optional<Entity> parent`), mapping live entities to temporary `NodeIndex` slots when building a snapshot. [interactive_assembly](../examples/interactive_assembly/assembly.cpp) runs a 60 Hz jointed arm and uses `keep_world` reparenting to grab and release a block in place.
+
+## Scene Documents
+
+`scene::Document` keeps an in-memory object list sorted by 64-bit `ObjectId` ([scene.hpp](../modules/scene/include/archetra/scene/scene.hpp)). Edits (`create`, `rename`, `set_mesh`, `set_local`, `reparent`, `erase_leaf`) check the resulting tree through `Spatial` before committing, so rejected calls leave the document untouched.
+
+### Scene file format
+
+[file.cpp](../modules/scene/src/file.cpp) reads and writes a line-based UTF-8 text format (v1, no BOM). Line 1 has the magic header, version, highest issued ID, and object count. Each following line has `id`, `parent_id` (`0` for roots), `mesh` (`-` if empty), the 12 affine row entries `m(0,0)..m(2,3)`, and the object name at the end:
+
+```text
+ArchetraScene 1 42 2
+7 42 cube 1 0 0 2 0 1 0 0 0 0 1 0 Sliding block
+42 0 - 1 0 0 10 0 1 0 0 0 0 1 0 Left rail
+```
+
+Children can appear before parents, names are 1-255 UTF-8 bytes without control characters, and mesh keys match `[A-Za-z][A-Za-z0-9_-]{0,63}` (max 10,000 objects, 1,024 bytes/line). `save` writes to a temporary file next to the target and renames it into place.

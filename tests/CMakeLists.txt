@@ -30,6 +30,22 @@ if(ARCHETRA_BUILD_SPATIAL)
     endforeach()
 endif()
 
+if(ARCHETRA_BUILD_SCENE)
+    add_executable(scene_checks scene_checks.cpp)
+    archetra_enable_warnings(scene_checks)
+    target_link_libraries(scene_checks PRIVATE Archetra::Scene)
+    add_test(NAME scene_checks COMMAND scene_checks "${CMAKE_CURRENT_BINARY_DIR}/scene-files")
+
+    if(ARCHETRA_BUILD_ECS)
+        add_executable(scene_instance_checks scene_instance_checks.cpp ../examples/ecs_hierarchy/hierarchy.cpp)
+        archetra_enable_warnings(scene_instance_checks)
+        target_include_directories(scene_instance_checks PRIVATE ../examples/ecs_hierarchy)
+        target_link_libraries(scene_instance_checks PRIVATE Archetra::Scene Archetra::ECS)
+        add_test(NAME scene_instance_checks COMMAND scene_instance_checks
+                 "${CMAKE_CURRENT_BINARY_DIR}/preview.scene")
+    endif()
+endif()
+
 if(ARCHETRA_BUILD_ECS AND ARCHETRA_BUILD_SPATIAL)
     add_executable(ecs_spatial_checks ecs_spatial_checks.cpp ../examples/ecs_hierarchy/hierarchy.cpp)
     archetra_enable_warnings(ecs_spatial_checks)
