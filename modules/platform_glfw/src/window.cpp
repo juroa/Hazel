@@ -1,4 +1,5 @@
 #include <archetra/platform_glfw/window.hpp>
+#include <archetra/platform_glfw/native.hpp>
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -76,21 +77,27 @@ void Session::wait_events() const
     report_diagnostic();
 }
 
-Window::Window(Session&, int width, int height, const char* title)
+Window::Window(Session&, int width, int height, const char* title, ClientApi api) : api_(api)
 {
     if (!title || width <= 0 || height <= 0)
         throw std::invalid_argument("Window needs a title and positive dimensions");
 
     glfwGetError(nullptr);
     glfwDefaultWindowHints();
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    check_error("GLFW context hints");
+    if (api == ClientApi::none) {
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
+    } else if (api == ClientApi::opengl) {
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    } else {
+        throw std::invalid_argument("Unknown window client API");
+    }
+    check_error("GLFW window hints");
 
     handle_ = glfwCreateWindow(width, height, title, nullptr, nullptr);
     if (!handle_) {
-        check_error("glfwCreateWindow (OpenGL 3.3 core)");
+        check_error("glfwCreateWindow");
         throw std::runtime_error("glfwCreateWindow returned null");
     }
     glfwSetWindowUserPointer(handle_, this);
@@ -113,8 +120,15 @@ Window::~Window()
     glfwDestroyWindow(handle_);
 }
 
+GLFWwindow* native_handle(Window& window) noexcept
+{
+    return window.handle_;
+}
+
 void Window::make_current()
 {
+    if (api_ != ClientApi::opengl)
+        throw std::logic_error("Window has no OpenGL context");
     glfwGetError(nullptr);
     glfwMakeContextCurrent(handle_);
     if (glfwGetCurrentContext() != handle_) {
@@ -142,6 +156,8 @@ FramebufferSize Window::framebuffer_size() const
 
 void Window::swap_buffers()
 {
+    if (api_ != ClientApi::opengl)
+        throw std::logic_error("Window has no OpenGL buffers");
     glfwGetError(nullptr);
     glfwSwapBuffers(handle_);
     check_error("glfwSwapBuffers");

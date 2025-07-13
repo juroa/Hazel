@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 344" width="120" height="129">
+  <style>
+    .ink { fill: #0a0a0a; }
+    .wire { fill: none; stroke: #0a0a0a; stroke-width: 2.0; stroke-linecap: butt; }
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #ecf0f5; }
+      .wire { stroke: #ecf0f5; }
+    }
+  </style>
+  <g transform="translate(7.75, 7.25)">
+    <path class="ink" fill="#0a0a0a" d="M 125.0 1.0 L 180.0 1.0 L 233.7 141.8 L 201.5 159.5 Q 186.8 166.6 181.6 153.0 L 161.5 98.5 L 143.6 98.5 L 123.5 149.5 Q 115.2 168.8 96.5 158.8 L 70.2 143.0 Z"/>
+    <path class="ink" fill="#0a0a0a" d="M 55.5 181.8 L 131.5 228.0 L 131.5 237.5 L 94.3 237.5 L 61.3 328.5 L 0.0 328.5 Z"/>
+    <path class="ink" fill="#0a0a0a" d="M 248.3 180.0 L 304.5 328.5 L 243.0 328.5 L 209.7 237.5 L 172.0 237.5 L 172.0 228.0 Z"/>
+    <line class="wire" stroke="#0a0a0a" stroke-width="2.0" x1="130.5" y1="228.7" x2="173.0" y2="228.7"/>
+    <line class="wire" stroke="#0a0a0a" stroke-width="2.0" x1="75.5" y1="145.5" x2="60.8" y2="185.0"/>
+    <line class="wire" stroke="#0a0a0a" stroke-width="2.0" x1="85.2" y1="151.5" x2="70.5" y2="191.0"/>
+    <line class="wire" stroke="#0a0a0a" stroke-width="2.0" x1="95.0" y1="157.5" x2="80.2" y2="197.0"/>
+  </g>
+</svg>

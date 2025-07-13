@@ -1,0 +1,6 @@
+add_library(archetra_render_vk STATIC src/render.cpp)
+add_library(Archetra::RenderVK ALIAS archetra_render_vk)
+archetra_enable_warnings(archetra_render_vk)
+target_compile_features(archetra_render_vk PUBLIC cxx_std_20)
+target_include_directories(archetra_render_vk PUBLIC include)
+target_link_libraries(archetra_render_vk PUBLIC Vulkan::Vulkan)

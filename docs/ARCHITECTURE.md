@@ -4,12 +4,13 @@ Archetra is split into small C++20 static libraries instead of one big engine ru
 
 | Target | Option | Dependencies |
 |---|---|---|
-| [Archetra::PlatformGLFW](../modules/platform_glfw/include/archetra/platform_glfw/window.hpp) | `ARCHETRA_BUILD_PLATFORM_GLFW` | GLFW 3.3.8 |
+| [Archetra::PlatformGLFW](../modules/platform_glfw/include/archetra/platform_glfw/window.hpp) | `ARCHETRA_BUILD_PLATFORM_GLFW` | GLFW 3.4 |
 | [Archetra::RenderGL](../modules/render_gl/include/archetra/render_gl/render.hpp) | `ARCHETRA_BUILD_RENDER_GL` | Bundled glad (OpenGL 3.3 core) |
 | [Archetra::Math](../modules/math/include/archetra/math/math.hpp) | `ARCHETRA_BUILD_MATH` | C++20 stdlib |
 | [Archetra::ECS](../modules/ecs/include/archetra/ecs/world.hpp) | `ARCHETRA_BUILD_ECS` | C++20 stdlib (RTTI) |
 | [Archetra::Spatial](../modules/spatial/include/archetra/spatial/spatial.hpp) | `ARCHETRA_BUILD_SPATIAL` | `Archetra::Math` |
 | [Archetra::Scene](../modules/scene/include/archetra/scene/scene.hpp) | `ARCHETRA_BUILD_SCENE` | `Archetra::Spatial` |
+| [Archetra::RenderVK](../modules/render_vk/include/archetra/render_vk/render.hpp) | `ARCHETRA_BUILD_RENDER_VK` | `Vulkan::Vulkan` |
 
 ## Windowing and OpenGL
 
@@ -54,3 +55,9 @@ ArchetraScene 1 42 2
 ```
 
 Children can appear before parents, names are 1-255 UTF-8 bytes without control characters, and mesh keys match `[A-Za-z][A-Za-z0-9_-]{0,63}` (max 10,000 objects, 1,024 bytes/line). `save` writes to a temporary file next to the target and renames it into place.
+
+## Vulkan
+
+`RenderVK` ([render.cpp](../modules/render_vk/src/render.cpp)) is a serial, one-frame-in-flight Vulkan 1.3 renderer. It uses dynamic rendering, `synchronization2`, a combined graphics and present queue, `VK_KHR_swapchain` + `VK_EXT_swapchain_maintenance1` (with `VK_KHR_get_surface_capabilities2` and `VK_EXT_surface_maintenance1` on the instance; see [surface.cpp](../examples/vulkan/surface.cpp)), `B8G8R8A8_UNORM` sRGB `FIFO` presentation, and a `D32_SFLOAT` depth buffer.
+
+Open the window with `ClientApi::none`; the caller owns `VkInstance` and `VkSurfaceKHR`. Destroy meshes before `Renderer`, and `Renderer` before the surface. Call `prepare` each frame (`std::nullopt` when minimized) and then `present` with push-constant clip matrices ([vulkan/cube.hpp](../examples/vulkan/cube.hpp) flips Y and maps GL depth to `[0, 1]`). If a fence wait fails and GPU completion is uncertain, `RenderVK` calls `std::_Exit` instead of freeing resources that might still be in use.

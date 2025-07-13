@@ -3,10 +3,10 @@ set(GLFW_BUILD_EXAMPLES OFF)
 set(GLFW_BUILD_TESTS OFF)
 set(GLFW_BUILD_DOCS OFF)
 set(GLFW_INSTALL OFF)
-set(BUILD_SHARED_LIBS OFF)
+set(GLFW_LIBRARY_TYPE STATIC)
 FetchContent_Declare(glfw
-    URL https://codeload.github.com/glfw/glfw/tar.gz/refs/tags/3.3.8
-    URL_HASH SHA256=f30f42e05f11e5fc62483e513b0488d5bceeab7d9c5da0ffe2252ad81816c713
+    URL https://codeload.github.com/glfw/glfw/tar.gz/refs/tags/3.4
+    URL_HASH SHA256=c038d34200234d071fae9345bc455e4a8f2f544ab60150765d7704e08f3dac01
 )
 FetchContent_MakeAvailable(glfw)
 

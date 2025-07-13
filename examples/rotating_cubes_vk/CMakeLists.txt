@@ -1,0 +1,3 @@
+add_executable(rotating_cubes_vk main.cpp)
+archetra_enable_warnings(rotating_cubes_vk)
+target_link_libraries(rotating_cubes_vk PRIVATE Archetra::Math triangle_vk_support)

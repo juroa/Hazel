@@ -1,13 +1,24 @@
-# Archetra
+<div align="center">
+  <img src="docs/logo.svg" alt="Archetra" width="108">
+  <h1>Archetra</h1>
+  <p>
+    <a href="docs/ARCHITECTURE.md"><img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white" alt="C++20"></a>
+    <a href="CMakeLists.txt"><img src="https://img.shields.io/badge/CMake-3.28%2B-064F8C?logo=cmake&logoColor=white" alt="CMake 3.28+"></a>
+    <a href="modules/render_gl/include/archetra/render_gl/render.hpp"><img src="https://img.shields.io/badge/OpenGL-3.3_Core-5586A4?logo=opengl&logoColor=white" alt="OpenGL 3.3 Core"></a>
+    <a href="docs/ARCHITECTURE.md#vulkan"><img src="https://img.shields.io/badge/Vulkan-1.3-AC162C?logo=vulkan&logoColor=white" alt="Vulkan 1.3"></a>
+    <br>
+    <a href="docs/DEPENDENCIES.md"><img src="https://img.shields.io/badge/GLFW-3.4-24292E" alt="GLFW 3.4"></a>
+    <a href="modules/ecs/include/archetra/ecs/world.hpp"><img src="https://img.shields.io/badge/ECS-Archetype_Storage-2E7D32" alt="Archetype ECS"></a>
+    <a href="modules/spatial/include/archetra/spatial/spatial.hpp"><img src="https://img.shields.io/badge/Spatial-Keep_World_Solver-00796B" alt="Spatial Solver"></a>
+    <a href="docs/ARCHITECTURE.md#scene-file-format"><img src="https://img.shields.io/badge/Scene-UTF--8_v1-5D4037" alt="Scene Format v1"></a>
+  </p>
+</div>
 
-[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white)](docs/ARCHITECTURE.md) [![CMake 3.27+](https://img.shields.io/badge/CMake-3.27%2B-064F8C?logo=cmake&logoColor=white)](CMakeLists.txt) [![OpenGL 3.3 Core](https://img.shields.io/badge/OpenGL-3.3_Core-5586A4?logo=opengl&logoColor=white)](modules/render_gl/include/archetra/render_gl/render.hpp) [![GLFW 3.3.8](https://img.shields.io/badge/GLFW-3.3.8-24292E)](docs/DEPENDENCIES.md)<br>
-[![3D Math](https://img.shields.io/badge/Math-Column--Major_3D-3B5998)](modules/math/include/archetra/math/math.hpp) [![Archetype ECS](https://img.shields.io/badge/ECS-Archetype_Storage-2E7D32)](modules/ecs/include/archetra/ecs/world.hpp) [![Spatial Solver](https://img.shields.io/badge/Spatial-Keep_World_Solver-00796B)](modules/spatial/include/archetra/spatial/spatial.hpp) [![Scene Format v1](https://img.shields.io/badge/Scene-UTF--8_v1-5D4037)](docs/ARCHITECTURE.md#scene-file-format)
-
-Modular C++20 libraries for scene documents, transform hierarchies, archetype ECS, 3D math, GLFW windowing, and OpenGL 3.3 rendering.
+Modular C++20 libraries for 3D scenes, transform hierarchies, archetype ECS, math, and OpenGL 3.3 and Vulkan 1.3 rendering.
 
 ## Build
 
-Needs CMake 3.27+, Ninja, C++20 and C compilers, and an OpenGL 3.3+ driver. GLFW 3.3.8 is fetched automatically (`-DFETCHCONTENT_SOURCE_DIR_GLFW=/path/to/glfw-3.3.8` offline; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
+Needs CMake 3.28+, Ninja, C++20 and C compilers, and an OpenGL 3.3+ driver. GLFW 3.4 is fetched on first configure (`-DFETCHCONTENT_SOURCE_DIR_GLFW=/path/to/glfw-3.4` offline; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -16,12 +27,22 @@ ctest --test-dir build --output-on-failure
 ./build/examples/interactive_assembly/interactive_assembly
 ```
 
-Use `ctest --test-dir build -LE graphics` to skip windowed tests, or disable `ARCHETRA_BUILD_PLATFORM_GLFW` and `ARCHETRA_BUILD_RENDER_GL` for CPU-only builds.
+Use `ctest --test-dir build -LE graphics` to skip windowed tests, or turn off `ARCHETRA_BUILD_PLATFORM_GLFW` and `ARCHETRA_BUILD_RENDER_GL` for CPU-only builds.
+
+`ARCHETRA_BUILD_RENDER_VK` defaults to `OFF`. Enable it if you have a [Vulkan 1.3+ SDK](docs/DEPENDENCIES.md#rendervk) (`glslc`) and [supported driver](docs/ARCHITECTURE.md#vulkan):
+
+```sh
+cmake -S . -B build-vk -G Ninja -DCMAKE_BUILD_TYPE=Release -DARCHETRA_BUILD_RENDER_VK=ON
+cmake --build build-vk
+./build-vk/examples/hello_triangle_vk/hello_triangle_vk
+```
+
+Vulkan demos take `--validate` or `--sync` when `VK_LAYER_KHRONOS_validation` is installed.
 
 ## Usage
 
 ```cmake
-cmake_minimum_required(VERSION 3.27)
+cmake_minimum_required(VERSION 3.28)
 project(app LANGUAGES CXX)
 add_subdirectory(path/to/Archetra archetra-build)
 add_executable(app main.cpp)
@@ -53,7 +74,7 @@ int main()
 }
 ```
 
-Output: `objects=2, block id=2, world x=12.0`. When pulled in with `add_subdirectory`, examples and tests stay off ([tests/consumer/CMakeLists.txt](tests/consumer/CMakeLists.txt)).
+Output: `objects=2, block id=2, world x=12.0`. Via `add_subdirectory`, examples and tests default to `OFF` ([tests/consumer/CMakeLists.txt](tests/consumer/CMakeLists.txt)).
 
 ## Libraries
 
@@ -63,7 +84,8 @@ Output: `objects=2, block id=2, world x=12.0`. When pulled in with `add_subdirec
 | `Archetra::Spatial` | `ARCHETRA_BUILD_SPATIAL` | [spatial.hpp](modules/spatial/include/archetra/spatial/spatial.hpp) | Forest validation, world transforms, `keep_local` and `keep_world` reparent |
 | `Archetra::ECS` | `ARCHETRA_BUILD_ECS` | [world.hpp](modules/ecs/include/archetra/ecs/world.hpp), [entity.hpp](modules/ecs/include/archetra/ecs/entity.hpp) | Single-threaded archetype `World`, generational `Entity`, typed `each` |
 | `Archetra::Math` | `ARCHETRA_BUILD_MATH` | [math.hpp](modules/math/include/archetra/math/math.hpp) | Right-handed `Vec3` and `Vec4`, column-major `Mat4`, `look_at`, `perspective` |
-| `Archetra::PlatformGLFW` | `ARCHETRA_BUILD_PLATFORM_GLFW` | [window.hpp](modules/platform_glfw/include/archetra/platform_glfw/window.hpp) | GLFW session, GL 3.3 window, held and latched key input |
-| `Archetra::RenderGL` | `ARCHETRA_BUILD_RENDER_GL` | [render.hpp](modules/render_gl/include/archetra/render_gl/render.hpp) | 2D and 3D `Mesh`, `Program::set_mat4`, optional `DepthTest::less` |
+| `Archetra::PlatformGLFW` | `ARCHETRA_BUILD_PLATFORM_GLFW` | [window.hpp](modules/platform_glfw/include/archetra/platform_glfw/window.hpp), [native.hpp](modules/platform_glfw/include/archetra/platform_glfw/native.hpp) | `ClientApi::opengl` or `ClientApi::none` window, borrowed `GLFWwindow*`, keys |
+| `Archetra::RenderGL` | `ARCHETRA_BUILD_RENDER_GL` | [render.hpp](modules/render_gl/include/archetra/render_gl/render.hpp) | GL 3.3 loader, 2D and 3D `Mesh`, `Program::set_mat4`, `DepthTest::less` |
+| `Archetra::RenderVK` | `ARCHETRA_BUILD_RENDER_VK` | [render.hpp](modules/render_vk/include/archetra/render_vk/render.hpp), [native.hpp](modules/render_vk/include/archetra/render_vk/native.hpp) | Serial Vulkan 1.3 renderer, dynamic rendering, `FIFO` swapchain, depth |
 
-More on module boundaries and the `.scene` wire format in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Demos live under [examples/](examples/) (including [scene_roundtrip](examples/scene_roundtrip/main.cpp)) and tests under [tests/](tests/).
+Design notes and Vulkan requirements are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Demos live under [examples/](examples/) and tests under [tests/](tests/).

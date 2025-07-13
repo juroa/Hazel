@@ -25,15 +25,16 @@ struct FramebufferSize {
 };
 
 enum class Key { w, a, s, d, up, left, down, right, r, count };
+enum class ClientApi { opengl, none };
 
 class Window {
 public:
-    Window(Session&, int width, int height, const char* title);
+    Window(Session&, int width, int height, const char* title, ClientApi api = ClientApi::opengl);
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
 
-    // Also requests VSync (swap interval 1) on the current context.
+    // make_current and swap_buffers require OpenGL. Binding also requests VSync.
     void make_current();
     [[nodiscard]] bool should_close() const;
     [[nodiscard]] FramebufferSize framebuffer_size() const;
@@ -46,7 +47,9 @@ public:
     [[nodiscard]] bool take_key_press(Key key);
 
 private:
+    friend GLFWwindow* native_handle(Window&) noexcept;
     GLFWwindow* handle_;
+    ClientApi api_;
     std::array<bool, static_cast<std::size_t>(Key::count)> pressed_{};
 };
 
