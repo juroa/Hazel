@@ -9,16 +9,16 @@
     <br>
     <a href="docs/DEPENDENCIES.md"><img src="https://img.shields.io/badge/GLFW-3.4-24292E" alt="GLFW 3.4"></a>
     <a href="modules/ecs/include/archetra/ecs/world.hpp"><img src="https://img.shields.io/badge/ECS-Archetype_Storage-2E7D32" alt="Archetype ECS"></a>
-    <a href="modules/spatial/include/archetra/spatial/spatial.hpp"><img src="https://img.shields.io/badge/Spatial-Keep_World_Solver-00796B" alt="Spatial Solver"></a>
     <a href="docs/ARCHITECTURE.md#scene-file-format"><img src="https://img.shields.io/badge/Scene-UTF--8_v1-5D4037" alt="Scene Format v1"></a>
+    <a href="tools/archetra_runner/main.cpp"><img src="https://img.shields.io/badge/Tool-Scene_Runner-455A64" alt="Scene Runner"></a>
   </p>
 </div>
 
-Modular C++20 libraries for 3D scenes, transform hierarchies, archetype ECS, math, and OpenGL 3.3 and Vulkan 1.3 rendering.
+Modular C++20 libraries for 3D scenes, transform hierarchies, ECS, and OpenGL 3.3 and Vulkan 1.3 rendering, plus a CLI `.scene` runner.
 
 ## Build
 
-Needs CMake 3.28+, Ninja, C++20 and C compilers, and an OpenGL 3.3+ driver. GLFW 3.4 is fetched on first configure (`-DFETCHCONTENT_SOURCE_DIR_GLFW=/path/to/glfw-3.4` offline; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
+Needs CMake 3.28+, Ninja, C++20 and C compilers, and an OpenGL 3.3+ driver. GLFW 3.4 is fetched automatically (`-DFETCHCONTENT_SOURCE_DIR_GLFW=/path/to/glfw-3.4` offline; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -27,17 +27,17 @@ ctest --test-dir build --output-on-failure
 ./build/examples/interactive_assembly/interactive_assembly
 ```
 
-Use `ctest --test-dir build -LE graphics` to skip windowed tests, or turn off `ARCHETRA_BUILD_PLATFORM_GLFW` and `ARCHETRA_BUILD_RENDER_GL` for CPU-only builds.
+Use `ctest --test-dir build -LE graphics` to skip windowed tests, or turn off `ARCHETRA_BUILD_PLATFORM_GLFW` and `ARCHETRA_BUILD_RENDER_GL` for CPU-only builds. Pass `-DARCHETRA_BUILD_RENDER_VK=ON` if you have a [Vulkan 1.3+ SDK](docs/DEPENDENCIES.md#rendervk) (`glslc`) and [driver support](docs/ARCHITECTURE.md#vulkan).
 
-`ARCHETRA_BUILD_RENDER_VK` defaults to `OFF`. Enable it if you have a [Vulkan 1.3+ SDK](docs/DEPENDENCIES.md#rendervk) (`glslc`) and [supported driver](docs/ARCHITECTURE.md#vulkan):
+## Scene Runner
+
+Pass `-DARCHETRA_BUILD_RUNNER=ON` to build [archetra_runner](tools/archetra_runner/main.cpp). It opens a `.scene` file read-only, spawns it into an `ecs::World`, and bobs root objects vertically (`gl` or `vk`, plus `--validate` or `--sync` on Vulkan):
 
 ```sh
-cmake -S . -B build-vk -G Ninja -DCMAKE_BUILD_TYPE=Release -DARCHETRA_BUILD_RENDER_VK=ON
-cmake --build build-vk
-./build-vk/examples/hello_triangle_vk/hello_triangle_vk
+cmake -S . -B build-run -G Ninja -DCMAKE_BUILD_TYPE=Release -DARCHETRA_BUILD_RUNNER=ON
+cmake --build build-run
+./build-run/tools/archetra_runner/archetra_runner path/to/scene.scene gl
 ```
-
-Vulkan demos take `--validate` or `--sync` when `VK_LAYER_KHRONOS_validation` is installed.
 
 ## Usage
 
@@ -46,35 +46,45 @@ cmake_minimum_required(VERSION 3.28)
 project(app LANGUAGES CXX)
 add_subdirectory(path/to/Archetra archetra-build)
 add_executable(app main.cpp)
-target_link_libraries(app PRIVATE Archetra::Scene)
+target_link_libraries(app PRIVATE Archetra::Scene Archetra::ECS)
 ```
 
 ```cpp
+#include <archetra/ecs/world.hpp>
 #include <archetra/scene/scene.hpp>
 #include <cstdio>
+
+struct Pose { archetra::math::Mat4 world; };
 
 int main()
 {
     namespace math = archetra::math;
     namespace scene = archetra::scene;
-    using archetra::spatial::ReparentMode;
 
     scene::Document doc;
     const auto rail = doc.create("Rail", math::translation({10.f, 0.f, 0.f}));
-    const auto block = doc.create("Block", math::translation({2.f, 0.f, 0.f}), rail, "cube");
-    doc.reparent(block, std::nullopt, ReparentMode::keep_world);
+    const auto cube = doc.create("Cube", math::translation({2.f, 0.f, 0.f}), rail, "cube");
+    doc.reparent(cube, std::nullopt, archetra::spatial::ReparentMode::keep_world);
     doc.save("demo.scene");
 
     const auto loaded = scene::Document::load("demo.scene");
     const auto worlds = loaded.world_transforms();
-    std::printf("objects=%zu, block id=%llu, world x=%.1f\n",
-                loaded.objects().size(),
-                static_cast<unsigned long long>(loaded.find(block)->id.value),
-                worlds[1](0, 3));
+    archetra::ecs::World runtime;
+    std::size_t meshes = 0;
+    for (std::size_t i = 0; i < loaded.objects().size(); ++i) {
+        if (loaded.objects()[i].mesh == "cube") {
+            const auto e = runtime.create();
+            runtime.emplace<Pose>(e, worlds[i]);
+            ++meshes;
+        }
+    }
+    runtime.each<const Pose>([&](auto, const Pose& p) {
+        std::printf("cubes=%zu, world x=%.1f\n", meshes, p.world(0, 3));
+    });
 }
 ```
 
-Output: `objects=2, block id=2, world x=12.0`. Via `add_subdirectory`, examples and tests default to `OFF` ([tests/consumer/CMakeLists.txt](tests/consumer/CMakeLists.txt)).
+Output: `cubes=1, world x=12.0`. Via `add_subdirectory`, examples and tests stay off ([tests/consumer/CMakeLists.txt](tests/consumer/CMakeLists.txt)).
 
 ## Libraries
 
@@ -88,4 +98,4 @@ Output: `objects=2, block id=2, world x=12.0`. Via `add_subdirectory`, examples 
 | `Archetra::RenderGL` | `ARCHETRA_BUILD_RENDER_GL` | [render.hpp](modules/render_gl/include/archetra/render_gl/render.hpp) | GL 3.3 loader, 2D and 3D `Mesh`, `Program::set_mat4`, `DepthTest::less` |
 | `Archetra::RenderVK` | `ARCHETRA_BUILD_RENDER_VK` | [render.hpp](modules/render_vk/include/archetra/render_vk/render.hpp), [native.hpp](modules/render_vk/include/archetra/render_vk/native.hpp) | Serial Vulkan 1.3 renderer, dynamic rendering, `FIFO` swapchain, depth |
 
-Design notes and Vulkan requirements are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Demos live under [examples/](examples/) and tests under [tests/](tests/).
+More details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Demos live under [examples/](examples/) and tests under [tests/](tests/).

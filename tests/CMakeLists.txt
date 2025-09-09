@@ -37,6 +37,12 @@ if(ARCHETRA_BUILD_SCENE)
     add_test(NAME scene_checks COMMAND scene_checks "${CMAKE_CURRENT_BINARY_DIR}/scene-files")
 
     if(ARCHETRA_BUILD_ECS)
+        add_executable(scene_runtime_checks scene_runtime_checks.cpp)
+        archetra_enable_warnings(scene_runtime_checks)
+        target_link_libraries(scene_runtime_checks PRIVATE scene_runtime)
+        add_test(NAME scene_runtime_checks COMMAND scene_runtime_checks
+            "${CMAKE_CURRENT_BINARY_DIR}/runtime.scene")
+
         add_executable(scene_instance_checks scene_instance_checks.cpp ../examples/ecs_hierarchy/hierarchy.cpp)
         archetra_enable_warnings(scene_instance_checks)
         target_include_directories(scene_instance_checks PRIVATE ../examples/ecs_hierarchy)

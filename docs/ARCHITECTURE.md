@@ -61,3 +61,7 @@ Children can appear before parents, names are 1-255 UTF-8 bytes without control 
 `RenderVK` ([render.cpp](../modules/render_vk/src/render.cpp)) is a serial, one-frame-in-flight Vulkan 1.3 renderer. It uses dynamic rendering, `synchronization2`, a combined graphics and present queue, `VK_KHR_swapchain` + `VK_EXT_swapchain_maintenance1` (with `VK_KHR_get_surface_capabilities2` and `VK_EXT_surface_maintenance1` on the instance; see [surface.cpp](../examples/vulkan/surface.cpp)), `B8G8R8A8_UNORM` sRGB `FIFO` presentation, and a `D32_SFLOAT` depth buffer.
 
 Open the window with `ClientApi::none`; the caller owns `VkInstance` and `VkSurfaceKHR`. Destroy meshes before `Renderer`, and `Renderer` before the surface. Call `prepare` each frame (`std::nullopt` when minimized) and then `present` with push-constant clip matrices ([vulkan/cube.hpp](../examples/vulkan/cube.hpp) flips Y and maps GL depth to `[0, 1]`). If a fence wait fails and GPU completion is uncertain, `RenderVK` calls `std::_Exit` instead of freeing resources that might still be in use.
+
+## Scene Playback
+
+[scene_runtime](../tools/scene_runtime/instance.cpp) copies a `scene::Document` into its own `ecs::World` (creating entities first so forward parent IDs wire up cleanly) and bobs root objects vertically (amplitude 0.5, 4 s period, 60 Hz step clock). [archetra_runner](../tools/archetra_runner/main.cpp) loads a `.scene` file and draws it through `RenderGL` or `RenderVK`.
