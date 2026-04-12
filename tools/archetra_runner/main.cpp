@@ -1,10 +1,10 @@
 #include "instance.hpp"
 #include "frame_clock.hpp"
-#include "scene_view.hpp"
+#include "../scene_view.hpp"
 
 #include <archetra/platform_glfw/window.hpp>
 #ifdef RUNNER_GL
-#include "gl_cube.hpp"
+#include "../gl_cube.hpp"
 #endif
 #ifdef RUNNER_VK
 #include "cube.hpp"

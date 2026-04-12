@@ -23,3 +23,9 @@ Upstream notices are in [third_party/glad/LICENSE](../third_party/glad/LICENSE) 
 ## RenderVK
 
 `ARCHETRA_BUILD_RENDER_VK` is `OFF` by default. Turning it on needs a [Vulkan 1.3+ SDK](https://vulkan.lunarg.com/) (`glslc` for build-time shader compilation, headers with the [required extensions](ARCHITECTURE.md#vulkan), and the Vulkan loader). Set `VULKAN_SDK` if CMake can't find it automatically. `--validate` and `--sync` also need `VK_LAYER_KHRONOS_validation`.
+
+## Editor
+
+`ARCHETRA_BUILD_EDITOR=ON` fetches [Dear ImGui v1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.92.5) (`0eb50fe9aeba1a51f96b5843c7f630a32ed2e9362d693c61b87e4fa870cf826d`, [MIT](https://github.com/ocornut/imgui/blob/v1.92.5/LICENSE.txt)) in [tools/archetra_editor/CMakeLists.txt](../tools/archetra_editor/CMakeLists.txt). Offline flag: `-DFETCHCONTENT_SOURCE_DIR_IMGUI=/path/to/imgui-1.92.5`.
+
+ImGui is compiled into a private target (`editor_imgui`) with `imgui_stdlib`, the GLFW and OpenGL3 backends, and `IMGUI_USE_WCHAR32`. None of the core libraries link ImGui.

@@ -8,13 +8,13 @@
     <a href="docs/ARCHITECTURE.md#vulkan"><img src="https://img.shields.io/badge/Vulkan-1.3-AC162C?logo=vulkan&logoColor=white" alt="Vulkan 1.3"></a>
     <br>
     <a href="docs/DEPENDENCIES.md"><img src="https://img.shields.io/badge/GLFW-3.4-24292E" alt="GLFW 3.4"></a>
+    <a href="docs/DEPENDENCIES.md#editor"><img src="https://img.shields.io/badge/Dear_ImGui-1.92.5-0D597F" alt="Dear ImGui 1.92.5"></a>
     <a href="modules/ecs/include/archetra/ecs/world.hpp"><img src="https://img.shields.io/badge/ECS-Archetype_Storage-2E7D32" alt="Archetype ECS"></a>
-    <a href="docs/ARCHITECTURE.md#scene-file-format"><img src="https://img.shields.io/badge/Scene-UTF--8_v1-5D4037" alt="Scene Format v1"></a>
-    <a href="tools/archetra_runner/main.cpp"><img src="https://img.shields.io/badge/Tool-Scene_Runner-455A64" alt="Scene Runner"></a>
+    <a href="tools/archetra_editor/main.cpp"><img src="https://img.shields.io/badge/Tool-Scene_Editor-00695C" alt="Scene Editor"></a>
   </p>
 </div>
 
-Modular C++20 libraries for 3D scenes, transform hierarchies, ECS, and OpenGL 3.3 and Vulkan 1.3 rendering, plus a CLI `.scene` runner.
+Modular C++20 libraries for 3D scenes, ECS, transforms, and OpenGL 3.3 and Vulkan 1.3 rendering, with a small ImGui scene editor and CLI runner.
 
 ## Build
 
@@ -27,17 +27,22 @@ ctest --test-dir build --output-on-failure
 ./build/examples/interactive_assembly/interactive_assembly
 ```
 
-Use `ctest --test-dir build -LE graphics` to skip windowed tests, or turn off `ARCHETRA_BUILD_PLATFORM_GLFW` and `ARCHETRA_BUILD_RENDER_GL` for CPU-only builds. Pass `-DARCHETRA_BUILD_RENDER_VK=ON` if you have a [Vulkan 1.3+ SDK](docs/DEPENDENCIES.md#rendervk) (`glslc`) and [driver support](docs/ARCHITECTURE.md#vulkan).
+Use `ctest --test-dir build -LE graphics` to skip windowed tests, or disable `ARCHETRA_BUILD_PLATFORM_GLFW` and `ARCHETRA_BUILD_RENDER_GL` for CPU-only builds. Pass `-DARCHETRA_BUILD_RENDER_VK=ON` if you have a [Vulkan 1.3+ SDK](docs/DEPENDENCIES.md#rendervk) (`glslc`) and [driver support](docs/ARCHITECTURE.md#vulkan).
 
-## Scene Runner
+## Editor and Runner
 
-Pass `-DARCHETRA_BUILD_RUNNER=ON` to build [archetra_runner](tools/archetra_runner/main.cpp). It opens a `.scene` file read-only, spawns it into an `ecs::World`, and bobs root objects vertically (`gl` or `vk`, plus `--validate` or `--sync` on Vulkan):
+Both tools default to `OFF`. `ARCHETRA_BUILD_EDITOR=ON` pulls in [Dear ImGui 1.92.5](docs/DEPENDENCIES.md#editor) (`-DFETCHCONTENT_SOURCE_DIR_IMGUI=/path/to/imgui-1.92.5` offline):
 
 ```sh
-cmake -S . -B build-run -G Ninja -DCMAKE_BUILD_TYPE=Release -DARCHETRA_BUILD_RUNNER=ON
-cmake --build build-run
-./build-run/tools/archetra_runner/archetra_runner path/to/scene.scene gl
+cmake -S . -B build-tools -G Ninja -DCMAKE_BUILD_TYPE=Release -DARCHETRA_BUILD_EDITOR=ON -DARCHETRA_BUILD_RUNNER=ON
+cmake --build build-tools
+./build-tools/tools/archetra_editor/archetra_editor
+./build-tools/tools/archetra_runner/archetra_runner path/to/scene.scene gl
 ```
+
+[archetra_editor](tools/archetra_editor/main.cpp) gives you a hierarchy tree, an OpenGL 3D view (drag to orbit, wheel to zoom, `F` to focus selection, `R` to reset camera), transform and reparent dialogs (`Keep World` or `Keep Local`), and UTF-8 `.scene` open and save.
+
+[archetra_runner](tools/archetra_runner/main.cpp) loads a `.scene` file read-only and runs the root-oscillation loop on `gl` or `vk` (`--validate` or `--sync`).
 
 ## Usage
 
@@ -98,4 +103,4 @@ Output: `cubes=1, world x=12.0`. Via `add_subdirectory`, examples and tests stay
 | `Archetra::RenderGL` | `ARCHETRA_BUILD_RENDER_GL` | [render.hpp](modules/render_gl/include/archetra/render_gl/render.hpp) | GL 3.3 loader, 2D and 3D `Mesh`, `Program::set_mat4`, `DepthTest::less` |
 | `Archetra::RenderVK` | `ARCHETRA_BUILD_RENDER_VK` | [render.hpp](modules/render_vk/include/archetra/render_vk/render.hpp), [native.hpp](modules/render_vk/include/archetra/render_vk/native.hpp) | Serial Vulkan 1.3 renderer, dynamic rendering, `FIFO` swapchain, depth |
 
-More details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Demos live under [examples/](examples/) and tests under [tests/](tests/).
+More on module boundaries, `.scene` files, and Vulkan setup in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Standalone demos live under [examples/](examples/) and tests under [tests/](tests/).

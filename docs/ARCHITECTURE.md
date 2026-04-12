@@ -65,3 +65,7 @@ Open the window with `ClientApi::none`; the caller owns `VkInstance` and `VkSurf
 ## Scene Playback
 
 [scene_runtime](../tools/scene_runtime/instance.cpp) copies a `scene::Document` into its own `ecs::World` (creating entities first so forward parent IDs wire up cleanly) and bobs root objects vertically (amplitude 0.5, 4 s period, 60 Hz step clock). [archetra_runner](../tools/archetra_runner/main.cpp) loads a `.scene` file and draws it through `RenderGL` or `RenderVK`.
+
+## Visual Editor
+
+[archetra_editor](../tools/archetra_editor/main.cpp) runs Dear ImGui over an OpenGL window and stages dialog edits in temporary drafts ([editing.cpp](../tools/archetra_editor/editing.cpp)) before updating `scene::Document`. Transform drafts scale existing local basis columns and apply parent-space X, Y, Z degree deltas so existing non-uniform scale or shear stays intact unless you reset the basis.
