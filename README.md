@@ -40,7 +40,7 @@ cmake --build build-tools
 ./build-tools/tools/archetra_runner/archetra_runner path/to/scene.scene gl
 ```
 
-[archetra_editor](tools/archetra_editor/main.cpp) gives you a hierarchy tree, an OpenGL 3D view (drag to orbit, wheel to zoom, `F` to focus selection, `R` to reset camera), transform and reparent dialogs (`Keep World` or `Keep Local`), and UTF-8 `.scene` open and save.
+[archetra_editor](tools/archetra_editor/main.cpp) gives you a hierarchy tree, an OpenGL viewport (left-drag orbit, wheel zoom, right-drag + `WASDQE` fly, `F` focus, `R` reset, `G` grid and axes), a transform and reparent inspector, draggable and foldable side panels, themes, and font scaling.
 
 [archetra_runner](tools/archetra_runner/main.cpp) loads a `.scene` file read-only and runs the root-oscillation loop on `gl` or `vk` (`--validate` or `--sync`).
 

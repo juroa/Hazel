@@ -68,4 +68,6 @@ Open the window with `ClientApi::none`; the caller owns `VkInstance` and `VkSurf
 
 ## Visual Editor
 
-[archetra_editor](../tools/archetra_editor/main.cpp) runs Dear ImGui over an OpenGL window and stages dialog edits in temporary drafts ([editing.cpp](../tools/archetra_editor/editing.cpp)) before updating `scene::Document`. Transform drafts scale existing local basis columns and apply parent-space X, Y, Z degree deltas so existing non-uniform scale or shear stays intact unless you reset the basis.
+[archetra_editor](../tools/archetra_editor/main.cpp) runs Dear ImGui over an OpenGL window and stages dialog edits in drafts ([editing.cpp](../tools/archetra_editor/editing.cpp)) before touching `scene::Document`. Transform edits scale existing local basis columns and apply parent-space X, Y, Z rotations so non-uniform scale or shear survives incremental tweaks.
+
+[workspace.cpp](../tools/archetra_editor/workspace.cpp) handles the three movable and foldable panel columns and maps the center pane to pixel coordinates for an offset `glViewport`. Both the 3D [viewport](../tools/archetra_editor/viewport.cpp) (with depth-tested grid and axis lines) and the [inspector](../tools/archetra_editor/inspector.cpp) read from one `world_transforms()` snapshot per frame.

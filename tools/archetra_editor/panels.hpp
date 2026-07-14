@@ -1,15 +1,60 @@
 #pragma once
 
 #include "editing.hpp"
+#include "workspace.hpp"
+
+#include <imgui.h>
+
+#include <set>
+#include <span>
 
 namespace editor {
 
-struct Layout {
-    float right, top; // Logical edges of the lower-left scene.
-    bool focus{}, reset{};
+struct Typeface {
+    ImFont* regular{};
+    ImFont* strong{};
 };
 
-Layout panels(Editor&);
-void viewport_labels(Layout, const std::string& warning, bool empty);
+struct Appearance {
+    Typeface segoe, yahei;
+    bool chinese{}, dark{}, builtin{};
+    int size = 20;
+
+    void load_fonts();
+    void apply() const;
+    Typeface face() const { return chinese ? yahei : segoe; }
+};
+
+struct Workspace {
+    Appearance appearance;
+    Columns columns;
+    bool grid = true;
+    bool statistics = true, objects = true;
+    bool object = true, local = true, world{}, mesh = true;
+    std::set<ObjectId> collapsed;
+    bool reset_tree{}, reset_inspector{};
+    std::optional<Panel> pressed;
+    bool dragging{};
+};
+
+struct Actions {
+    bool reset{}, focus{}, arranging{};
+};
+
+struct Navigation {
+    int button = -1;
+    std::array<bool, 6> held{};
+    void update(Camera&, Rect, Workspace&, Actions&);
+};
+
+void toolbar(Editor&, Workspace&, Actions&, Rect);
+void arrow(float x, float y, bool expanded);
+void tree_panel(Editor&, Workspace&);
+void properties(Editor&, Workspace&, Actions&, std::span<const math::Mat4>);
+void dialog(Editor&);
+void panels(Editor&, Workspace&, Layout&, Actions&, bool focused,
+            std::span<const math::Mat4> worlds);
+void overlays(const Workspace&, const Layout&, const Camera&, bool empty,
+              const std::string& warning);
 
 } // namespace editor

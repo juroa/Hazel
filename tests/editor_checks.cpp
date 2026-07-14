@@ -1,5 +1,7 @@
 #include "editing.hpp"
+#include "workspace.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -37,6 +39,45 @@ void deep_tree(const fs::path& file)
     for (int i = 0; i < count; ++i)
         check(rows[i].depth == i && rows[i].index == std::size_t(count - 1 - i),
               "forward parent traversal");
+}
+
+void workspace()
+{
+    Columns columns;
+    do {
+        const auto layout = columns.arrange(1280, 820, 20);
+        float left = 0;
+        for (Panel p : columns.order) {
+            const auto body = layout.bodies[p];
+            check(body.left == left && layout.hit(left, 60) == p && layout.hit(left, 400) == p,
+                  "title and body share a boundary");
+            left = body.right;
+        }
+        check(left == 1280 && layout.bodies[scene_panel].width() == 694, "scene remainder");
+        columns.open[hierarchy_panel] = columns.open[inspector_panel] = false;
+        const auto folded = columns.arrange(1280, 820, 20);
+        for (Panel p : columns.order)
+            check(folded.hit(folded.titles[p].left, 60) == p, "folded title lost");
+        check(folded.bodies[scene_panel].width() == 1280, "folded view");
+        columns.swap(inspector_panel, hierarchy_panel);
+        check(columns.open[hierarchy_panel] && columns.open[inspector_panel], "exchange reopens sides");
+        columns.swap(hierarchy_panel, inspector_panel);
+    } while (std::next_permutation(columns.order.begin(), columns.order.end()));
+
+    const auto pixels = viewport_pixels({3, 5, 12, 17}, 20, 20, 30, 30);
+    check(pixels.x == 5 && pixels.y == 4 && pixels.width == 13 && pixels.height == 18,
+          "round edges before subtracting, GL origin");
+
+    Camera camera;
+    const auto eye = [&] { return camera.target - camera.forward() * camera.distance; };
+    const auto start = eye();
+    camera.turn(45, 30, true);
+    check(math::length(eye() - start) < 1e-5f && math::length(camera.target) > 0.5f, "fixed eye");
+    const auto target = camera.target;
+    camera.turn(-30, 45, false);
+    check(math::length(camera.target - target) == 0 && math::length(eye() - start) > 0.5f, "orbit");
+    camera.move(1, 1, 1, true, 20);
+    check(std::abs(math::length(camera.target - target) - 0.45f) < 1e-5f, "bounded diagonal boost");
 }
 
 void affine()
@@ -193,6 +234,7 @@ int main(int argc, char** argv)
         const fs::path dir(argv[1]);
         fs::create_directories(dir);
         deep_tree(dir / "deep.scene");
+        workspace();
         affine();
         workflow(dir / "test_scene.scene");
         check(pixel_edge(333, 800, 1200) == 500 && pixel_edge(-1, 10, 20) == 0 &&

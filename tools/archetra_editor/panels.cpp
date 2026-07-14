@@ -1,32 +1,15 @@
 #include "panels.hpp"
 
-#include <imgui.h>
-#include <misc/cpp/imgui_stdlib.h>
-
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <string>
 
 namespace editor {
 namespace ui = ImGui;
 namespace {
 
-constexpr ImVec4 accent{0.37f, 0.87f, 0.76f, 1};
-constexpr ImVec4 muted{0.61f, 0.68f, 0.77f, 1};
-constexpr ImVec4 amber{1, 0.68f, 0.35f, 1};
-constexpr auto panel = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                       ImGuiWindowFlags_NoSavedSettings;
-
-void literal(const std::string& text)
-{
-    ui::PushTextWrapPos(0);
-    ui::TextUnformatted(text.data(), text.data() + text.size());
-    ui::PopTextWrapPos();
-}
-
-void heading(const char* label)
-{
-    ui::TextColored(accent, "%s", label);
-}
+constexpr const char* titles[] = {"Hierarchy", "Scene", "Inspector"};
 
 void logo_icon(float cx, float cy, float radius, ImU32 ink)
 {
@@ -77,347 +60,282 @@ void logo_icon(float cx, float cy, float radius, ImU32 ink)
     draw->AddLine(pt(95.0f, 157.5f), pt(80.2f, 197.0f), wire_ink, width);
 }
 
-bool primary(const char* text)
+void begin_window(const char* name, Rect rect, ImVec2 padding, bool scroll = false)
 {
-    ui::PushStyleColor(ImGuiCol_Button, ImVec4{0.09f, 0.40f, 0.36f, 1});
-    const bool clicked = ui::Button(text);
-    ui::PopStyleColor();
-    return clicked;
+    auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
+    if (scroll)
+        flags &= ~ImGuiWindowFlags_NoScrollbar;
+    ui::SetNextWindowPos({rect.left, rect.top});
+    ui::SetNextWindowSize({rect.width(), rect.height()});
+    ui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
+    ui::Begin(name, nullptr, flags);
+    ui::PopStyleVar();
 }
 
-bool object_row(const scene::Object& object, bool selected, int depth)
+void fonts(Appearance& look)
 {
-    const auto id = std::to_string(object.id.value);
-    ui::PushID(id.c_str());
-    const float indent = float(std::min(depth, 6)) * 13;
-    const auto origin = ui::GetCursorScreenPos();
-    const float right = origin.x + ui::GetContentRegionAvail().x;
-    const bool clicked = ui::Selectable("##row", selected, 0, {0, 21});
-    const auto label = "#" + id;
-    const float id_x = right - ui::CalcTextSize(label.c_str()).x;
-    auto* draw = ui::GetWindowDrawList();
-    const float left = origin.x + indent + 16;
-    const auto color = object.mesh ? accent : muted;
-    draw->AddCircleFilled({left - 9, origin.y + 10}, 3, ui::GetColorU32(color));
-    if (id_x > left + 5) {
-        draw->PushClipRect({left, origin.y}, {id_x - 5, origin.y + 21}, true);
-        draw->AddText({left, origin.y + 2}, ui::GetColorU32(ImGuiCol_Text), object.name.c_str());
-        draw->PopClipRect();
-    }
-    draw->AddText({id_x, origin.y + 2}, ui::GetColorU32(muted), label.c_str());
-    if (ui::IsItemHovered()) {
-        ui::BeginTooltip();
-        ui::PushTextWrapPos(360);
-        ui::TextUnformatted(object.name.c_str());
-        ui::PopTextWrapPos();
-        ui::TextUnformatted(label.c_str());
-        ui::EndTooltip();
-    }
-    ui::PopID();
-    return clicked;
-}
-
-void inspector(Editor& editor, Layout& layout)
-{
-    heading("HIERARCHY");
-    ui::SameLine();
-    ui::TextDisabled("%zu", editor.document.objects().size());
-    if (primary("+ Root"))
-        editor.begin(Edit::root);
-    ui::SameLine();
-    ui::BeginDisabled(!editor.selection);
-    if (ui::Button("+ Child"))
-        editor.begin(Edit::child);
-    ui::SameLine();
-    if (ui::Button("Delete"))
-        editor.begin(Edit::erase);
-    ui::EndDisabled();
-
-    if (editor.reset_sidebar)
-        ui::SetNextWindowScroll({0, 0});
-    if (ui::BeginChild("Objects", {0, 188}, ImGuiChildFlags_Borders)) {
-        ui::PushID(editor.generation);
-        const auto rows = hierarchy(editor.document);
-        if (rows.empty())
-            ui::TextDisabled("No objects");
-        ImGuiListClipper clipper;
-        clipper.Begin(int(rows.size()));
-        while (clipper.Step()) {
-            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
-                const auto& object = editor.document.objects()[rows[i].index];
-                if (object_row(object, object.id == editor.selection, rows[i].depth) &&
-                    editor.draft.edit == Edit::none)
-                    editor.selection = object.id;
-            }
-        }
-        ui::PopID();
-    }
-    ui::EndChild();
-    ui::Spacing();
-    heading("INSPECTOR");
-    const auto* selected = editor.selection ? editor.document.find(*editor.selection) : nullptr;
-    if (!selected) {
-        ui::TextDisabled("Select an object in the hierarchy.");
-        return;
-    }
-    const auto& obj = *selected;
-    const auto id = std::to_string(obj.id.value);
-    ui::PushID(editor.generation);
-    ui::PushID(id.c_str());
-    literal(obj.name);
-    ui::TextDisabled("ID %s", id.c_str());
-    if (ui::Button("Rename"))
-        editor.begin(Edit::rename);
-    ui::SameLine();
-    if (ui::Button("Reparent"))
-        editor.begin(Edit::parent);
-    ui::SameLine();
-    if (ui::Button("Focus"))
-        layout.focus = true;
-    if (obj.parent)
-        ui::Text("Parent   #%s", std::to_string(obj.parent->value).c_str());
-    else
-        ui::TextDisabled("Parent   Scene root");
-    if (ui::Button("Edit mesh"))
-        editor.begin(Edit::mesh);
-    ui::SameLine();
-    literal(obj.mesh.value_or("No mesh"));
+    ui::TextDisabled("Typeface");
+    if (look.segoe.regular && ui::Selectable(look.builtin ? "Default" : "Segoe UI", !look.chinese))
+        look.chinese = false;
+    if (look.yahei.regular && ui::Selectable("Microsoft YaHei", look.chinese))
+        look.chinese = true;
     ui::Separator();
-    heading("LOCAL TRANSFORM");
-    const char* labels[] = {"Origin", "X axis", "Y axis", "Z axis"};
-    for (int i = 0; i < 4; ++i) {
-        const int col = (i + 3) % 4;
-        ui::TextColored(muted, "%s", labels[i]);
-        ui::SameLine(85);
-        ui::Text("%.5g   %.5g   %.5g", obj.local(0,col), obj.local(1,col), obj.local(2,col));
-        if (ui::IsItemHovered())
-            ui::SetTooltip("%.9g   %.9g   %.9g", obj.local(0,col), obj.local(1,col), obj.local(2,col));
-    }
-    if (primary("Edit transform"))
-        editor.begin(Edit::transform);
-    ui::PopID();
-    ui::PopID();
+    ui::TextDisabled("Size");
+    for (int size : {18, 20, 22, 24})
+        if (ui::Selectable((std::to_string(size) + " px").c_str(), size == look.size))
+            look.size = size;
 }
 
-void fields(const char* label, Transform::Fields& values)
+void commands(Editor& e, Workspace& ws, Actions& actions, bool compact)
 {
-    ui::PushID(label);
-    ui::TextWrapped("%s", label);
-    const float width = (ui::GetContentRegionAvail().x - 2 * ui::GetStyle().ItemSpacing.x) / 3;
-    for (int i = 0; i < 3; ++i) {
-        if (i)
-            ui::SameLine();
-        ui::PushID(i);
-        ui::SetNextItemWidth(width);
-        ui::InputText("##value", &values[i], ImGuiInputTextFlags_AutoSelectAll);
-        ui::PopID();
-    }
-    ui::PopID();
-}
-
-const char* title(Edit edit)
-{
-    switch (edit) {
-    case Edit::root: return "Create root";
-    case Edit::child: return "Create child";
-    case Edit::rename: return "Rename object";
-    case Edit::mesh: return "Edit mesh";
-    case Edit::transform: return "Edit transform";
-    case Edit::parent: return "Reparent object";
-    case Edit::erase: return "Delete leaf";
-    case Edit::open: return "Open scene";
-    case Edit::save: return "Save scene";
-    case Edit::save_as: return "Save scene as";
-    case Edit::close: return "Close editor";
-    default: return "";
-    }
-}
-
-void inputs(Editor& editor)
-{
-    auto& d = editor.draft;
-    if (d.confirm) {
-        if (d.edit == Edit::save_as)
-            ui::TextWrapped("Replace the existing file?");
-        else
-            ui::TextWrapped("Discard unsaved changes? Cancel to return and save first.");
-        literal(d.text);
-    } else if (d.edit == Edit::transform) {
-        const float step = (ui::GetContentRegionAvail().x + ui::GetStyle().ItemSpacing.x) / 3;
-        const float start = ui::GetCursorPosX();
-        heading("X");
-        ui::SameLine(start + step);
-        heading("Y");
-        ui::SameLine(start + step * 2);
-        heading("Z");
-        fields("Translation in parent space", d.transform.position);
-        fields("Parent rotation delta (degrees, X / Y / Z order)", d.transform.degrees);
-        fields("Local column factors  (before rotation)", d.transform.factors);
-        ui::Checkbox("Start from identity basis", &d.transform.reset_basis);
-    } else if (d.edit == Edit::parent) {
-        ui::TextUnformatted("New parent");
-        if (editor.reset_parents)
-            ui::SetNextWindowScroll({0, 0});
-        if (ui::BeginChild("Parents", {0, 175}, ImGuiChildFlags_Borders)) {
-            ui::PushID(editor.generation);
-            if (ui::Selectable("Scene root", !d.parent))
-                d.parent.reset();
-            const auto objects = editor.document.objects();
-            ImGuiListClipper list;
-            list.Begin(int(objects.size()));
-            while (list.Step())
-                for (int i = list.DisplayStart; i < list.DisplayEnd; ++i)
-                    if (object_row(objects[i], d.parent == objects[i].id, 0))
-                        d.parent = objects[i].id;
-            ui::PopID();
-        }
-        ui::EndChild();
-        editor.reset_parents = false;
-        if (ui::RadioButton("Keep Local", !d.keep_world))
-            d.keep_world = false;
+    const auto command = [compact](const char* name, float width = 0) {
+        if (compact)
+            return ui::MenuItem(name);
+        const bool pressed = ui::Button(name, {width, 0});
         ui::SameLine();
-        if (ui::RadioButton("Keep World", d.keep_world))
-            d.keep_world = true;
-    } else if (d.edit == Edit::erase) {
-        ui::TextWrapped("Delete this object? Only leaves can be removed.");
-        literal(editor.document.find(*editor.selection)->name);
-    } else if (d.edit == Edit::save) {
-        literal(d.text);
-    } else {
-        const bool file = d.edit == Edit::open || d.edit == Edit::save_as;
-        ui::TextUnformatted(file ? "File path (UTF-8)" : d.edit == Edit::mesh ? "Mesh key" : "Name");
-        if (ui::IsWindowAppearing())
-            ui::SetKeyboardFocusHere();
-        ui::SetNextItemWidth(-1);
-        ui::InputText("##text", &d.text, ImGuiInputTextFlags_AutoSelectAll);
-        if (d.edit == Edit::root || d.edit == Edit::child)
-            ui::Checkbox("Add cube mesh", &d.cube);
-        if (d.edit == Edit::mesh) {
-            if (ui::Button("Use cube"))
-                d.text = "cube";
-            ui::SameLine();
-            if (ui::Button("Clear mesh"))
-                d.text.clear();
-        }
+        return pressed;
+    };
+    const float width = std::max(72.f, ui::GetFontSize() * 3.5f);
+    if (command("Open", width))
+        e.begin(Edit::open);
+    if (command("Save", width))
+        e.begin(Edit::save);
+    if (command("Save As", width + 16))
+        e.begin(Edit::save_as);
+    actions.reset = command("Reset view");
+    if (command("Reset layout")) {
+        ws.columns = {};
+        actions.arranging = true;
     }
 }
 
-void dialog(Editor& editor)
+void settings(Appearance& look, bool compact)
 {
-    const auto edit = editor.draft.edit;
-    if (edit == Edit::none)
+    if (compact) {
+        if (ui::MenuItem(look.dark ? "Light" : "Dark"))
+            look.dark = !look.dark;
+        ui::Separator();
+        fonts(look);
         return;
-    if (edit == Edit::save && editor.error.empty() && editor.apply())
+    }
+    if (ui::Button(look.dark ? "Light" : "Dark", {74, 0}))
+        look.dark = !look.dark;
+    ui::SameLine();
+    const auto label = (look.builtin ? "Aa " : "Aa    ") + std::to_string(look.size) + " px";
+    if (ui::Button(label.c_str(), {126, 0}))
+        ui::OpenPopup("Typography");
+    ui::SetNextWindowPos({ui::GetItemRectMax().x, ui::GetItemRectMax().y + 5}, ImGuiCond_Always, {1, 0});
+    if (ui::BeginPopup("Typography")) {
+        fonts(look);
+        ui::EndPopup();
+    }
+}
+
+void title_drag(Workspace& ws, const Layout& layout, Actions& actions, bool enabled)
+{
+    const auto& io = ui::GetIO();
+    const auto mouse = io.MousePos;
+    actions.arranging |= ws.pressed.has_value();
+    if (!enabled || ui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        ws.pressed.reset();
+        return;
+    }
+    if (!ws.pressed)
+        return;
+    const Panel source = *ws.pressed;
+    ws.dragging |= io.MouseDragMaxDistanceSqr[0] >= 25;
+    const auto destination = layout.hit(mouse.x, mouse.y);
+    const bool exchange = ws.dragging && destination && *destination != source;
+    if (ui::IsMouseReleased(0)) {
+        if (exchange) {
+            // A folded title shares the scene strip and may have passed its open neighbour.
+            std::ranges::sort(ws.columns.order, {}, [&](Panel p) { return layout.titles[p].left; });
+            ws.columns.swap(source, *destination);
+        } else if (!ws.dragging && source != scene_panel && layout.titles[source].contains(mouse.x, mouse.y))
+            ws.columns.open[source] = !ws.columns.open[source];
+        ws.pressed.reset();
+        return;
+    }
+    if (!ui::IsMouseDown(0)) {
+        ws.pressed.reset();
+        return;
+    }
+    if (!ws.dragging || !ui::IsMousePosValid())
         return;
 
-    const auto name = title(edit);
-    if (!ui::IsPopupOpen(name)) {
-        ui::OpenPopup(name);
-        ui::SetNextWindowScroll({0, 0});
+    ui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+    auto* draw = ui::GetForegroundDrawList();
+    const auto edge = ui::GetColorU32(ImGuiCol_CheckMark);
+    const auto label = titles[source];
+    if (exchange) {
+        for (auto rect : {layout.titles[*destination], layout.bodies[*destination]}) {
+            if (rect.width() <= 2 || rect.height() <= 2)
+                continue;
+            const ImVec2 a{rect.left + 1, rect.top + 1}, b{rect.right - 1, rect.bottom - 1};
+            draw->AddRectFilled(a, b, IM_COL32(59, 207, 227, 45));
+            draw->AddRect(a, b, edge, 0, 0, 2);
+        }
     }
-    const auto size = ui::GetIO().DisplaySize;
-    ui::SetNextWindowPos({size.x / 2, size.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
-    ui::SetNextWindowSize({std::min(size.x, 462.0f), 0});
-    ui::SetNextWindowSizeConstraints({0,0}, size);
-    if (!ui::BeginPopupModal(name, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove))
-        return;
-    // Keep the Parents child window stable. Scope its rows inside BeginChild.
-    ui::PushID(edit == Edit::parent ? 0 : editor.generation);
-    inputs(editor);
-    if (!editor.error.empty()) {
-        ui::PushStyleColor(ImGuiCol_Text, amber);
-        literal(std::string(name) + " failed. " + editor.error);
-        ui::PopStyleColor();
+    const auto size = ui::CalcTextSize(label);
+    const float width = size.x + 24 + (exchange ? 40 + ui::CalcTextSize(titles[*destination]).x : 0);
+    const float x = std::max(0.f, std::min(mouse.x + 14, io.DisplaySize.x - width - 6));
+    const float y = std::max(0.f, std::min(mouse.y + 16, io.DisplaySize.y - size.y - 22));
+    const ImVec2 end{x + width, y + size.y + 16};
+    draw->AddRectFilled({x, y}, end, ui::GetColorU32(ImGuiCol_WindowBg));
+    draw->AddRect({x, y}, end, edge);
+    const auto ink = ui::GetColorU32(ImGuiCol_Text);
+    draw->AddText({x + 12, y + 8}, ink, label);
+    if (exchange) {
+        const float mid = x + 32 + size.x;
+        for (float direction : {-1.f, 1.f}) {
+            const float line = y + 8 + size.y / 2 - 3 * direction;
+            const ImVec2 tip{mid + 9 * direction, line};
+            draw->AddLine({mid - 9 * direction, line}, tip, edge, 1.8f);
+            draw->AddLine(tip, {mid + 4 * direction, line - 5 * direction}, edge, 1.8f);
+        }
+        draw->AddText({mid + 20, y + 8}, ink, titles[*destination]);
     }
-    ui::Separator();
-    const char* ok = editor.draft.confirm ? (edit == Edit::save_as ? "Replace" : "Discard") : "Apply";
-    const bool apply = primary(ok);
-    ui::SameLine();
-    const bool cancel = ui::Button("Cancel") || ui::IsKeyPressed(ImGuiKey_Escape, false);
-    ui::PopID();
-    if (cancel) {
-        editor.cancel();
-        ui::CloseCurrentPopup();
-    } else if (apply && editor.apply()) {
-        ui::CloseCurrentPopup();
+}
+
+void title_strip(Workspace& ws, const Layout& layout, bool enabled)
+{
+    ui::PushStyleColor(ImGuiCol_WindowBg, ui::GetStyleColorVec4(ImGuiCol_TitleBg));
+    for (Panel p : ws.columns.order) {
+        const auto r = layout.titles[p];
+        if (r.width() <= 0 || r.height() <= 0)
+            continue;
+        begin_window(titles[p], r, {0, 0});
+        const bool grid = p == scene_panel && r.width() >= 200;
+        const float grip = r.width() - (grid ? 100 : 0);
+        const float y = (r.top + r.bottom) / 2;
+        auto* draw = ui::GetWindowDrawList();
+        ui::InvisibleButton("Move", {grip, r.height()});
+        if (enabled && ui::IsItemActivated()) {
+            ws.pressed = p;
+            ws.dragging = false;
+        }
+        if (enabled && (ui::IsItemHovered() || ws.pressed == p)) {
+            ui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+            draw->AddRectFilled({r.left + 1, r.top + 1}, {r.left + grip - 1, r.bottom - 1},
+                                ui::GetColorU32(ws.pressed == p ? ImGuiCol_Header : ImGuiCol_HeaderHovered));
+        }
+        for (int row : {-1, 0, 1})
+            for (float dx : {12.f, 17.f})
+                draw->AddCircleFilled({r.left + dx, y + row * 5.f}, 1.4f, ui::GetColorU32(ImGuiCol_TextDisabled));
+        if (p != scene_panel)
+            arrow(r.left + 35, y, ws.columns.open[p]);
+        const float offset = p == scene_panel ? 29.f : 49.f;
+        const char* label = titles[p];
+        const float size = ui::GetFontSize();
+        draw->AddText(ws.appearance.face().strong, size, {r.left + offset, r.top + 8},
+                      ui::GetColorU32(ImGuiCol_Text), label,
+                      r.width() < offset + 3 * size ? label + 1 : nullptr);
+        if (p == scene_panel && r.width() > 340)
+            draw->AddText({r.left + size * 5.5f, r.top + 8}, ui::GetColorU32(ImGuiCol_TextDisabled), "Perspective");
+        if (grid) {
+            ui::SetCursorPos({r.width() - 93, 3});
+            ui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1);
+            ui::Checkbox("Grid", &ws.grid);
+            ui::PopStyleVar();
+        }
+        ui::End();
     }
-    ui::EndPopup();
+    ui::PopStyleColor();
 }
 
 } // namespace
 
-Layout panels(Editor& editor)
+void toolbar(Editor& e, Workspace& ws, Actions& actions, Rect rect)
 {
     const auto size = ui::GetIO().DisplaySize;
-    Layout layout{std::max(0.f, size.x - 366), std::min(54.f, size.y)};
-    ui::SetNextWindowPos({0, 0});
-    ui::SetNextWindowSize({size.x, layout.top});
-    ui::Begin("Files", nullptr, panel);
-    if (size.x >= 500) {
-        logo_icon(24, layout.top / 2, 10.5f, ui::GetColorU32(ImGuiCol_Text));
+    const float font = ui::GetFontSize();
+    const float bar = rect.height();
+    begin_window("Toolbar", rect, {12, 8});
+    const bool compact = size.x < 42 * font;
+    if (size.x >= 50 * font) {
+        logo_icon(24, bar / 2, font * 0.56f, ui::GetColorU32(ImGuiCol_Text));
         ui::SetCursorPosX(44);
         ui::AlignTextToFramePadding();
-        heading("ARCHETRA");
-        ui::SameLine(134);
+        ui::PushFont(ws.appearance.face().strong, font);
+        ui::TextUnformatted("Archetra");
+        ui::PopFont();
+        ui::SameLine(148);
     }
-    if (ui::Button("Open"))
-        editor.begin(Edit::open);
-    ui::SameLine();
-    if (primary("Save"))
-        editor.begin(Edit::save);
-    ui::SameLine();
-    if (ui::Button("Save As"))
-        editor.begin(Edit::save_as);
-    if (layout.right > 0) {
-        ui::SameLine();
-        if (ui::Button("Reset view"))
-            layout.reset = true;
+    ui::BeginDisabled(e.draft.edit != Edit::none || ws.pressed.has_value());
+    const auto file = (e.dirty ? "* " : "") + (e.path.empty() ? std::string("Untitled") : utf8(e.path.filename()));
+    if (compact) {
+        if (ui::Button("Menu"))
+            ui::OpenPopup("Commands");
+        if (ui::BeginPopup("Commands")) {
+            commands(e, ws, actions, true);
+            ui::MenuItem("Grid", nullptr, &ws.grid);
+            ui::Separator();
+            settings(ws.appearance, true);
+            ui::EndPopup();
+        }
+    } else {
+        commands(e, ws, actions, false);
     }
-    ui::SameLine();
-    const auto label = editor.path.empty() ? std::string("Untitled") : utf8(editor.path.filename());
-    ui::TextColored(editor.dirty ? amber : muted, "%s%s", editor.dirty ? "* " : "", label.c_str());
-    if (ui::IsItemHovered() && !editor.path.empty())
-        ui::SetTooltip("%s", utf8(editor.path).c_str());
+    const float x = ui::GetItemRectMax().x + 20;
+    const float end = size.x - (compact ? 10 : 226);
+    if (end > x + 20) {
+        ui::SameLine(x);
+        ui::PushClipRect({x, 0}, {end, bar}, true);
+        ui::TextDisabled("%s", file.c_str());
+        ui::PopClipRect();
+        if (ui::IsItemHovered())
+            ui::SetTooltip("%s", utf8(e.path).c_str());
+    }
+    if (!compact) {
+        ui::SameLine(size.x - 211);
+        settings(ws.appearance, false);
+    }
+    ui::EndDisabled();
     ui::End();
-    if (size.y > layout.top) {
-        ui::SetNextWindowPos({layout.right, layout.top});
-        ui::SetNextWindowSize({size.x - layout.right, size.y - layout.top});
-        if (editor.reset_sidebar)
-            ui::SetNextWindowScroll({0, 0});
-        ui::Begin("Scene", nullptr, panel & ~ImGuiWindowFlags_NoScrollbar);
-        inspector(editor, layout);
-        ui::End();
-        editor.reset_sidebar = false;
-    }
-    dialog(editor);
-    return layout;
 }
 
-void viewport_labels(Layout layout, const std::string& warning, bool empty)
+void panels(Editor& e, Workspace& ws, Layout& layout, Actions& actions,
+            bool focused, std::span<const math::Mat4> worlds)
 {
-    const float height = ui::GetIO().DisplaySize.y;
-    if (layout.right <= 0 || layout.top >= height)
-        return;
-    auto* draw = ui::GetBackgroundDrawList();
-    draw->PushClipRect({0, layout.top}, {layout.right, height});
-    const auto subdued = ui::GetColorU32(muted);
-    draw->AddText({18, layout.top + 16}, subdued, "PERSPECTIVE");
-    draw->AddText({18, height - 33}, subdued, "Drag  Orbit     Wheel  Zoom     F  Focus     R  Reset");
-    if (empty) {
-        const ImVec2 c{layout.right / 2, (height + layout.top) / 2 - 34};
-        const auto ink = ui::GetColorU32(accent);
-        ImVec2 outline[] = {{c.x,c.y-34}, {c.x+33,c.y-17}, {c.x+33,c.y+18},
-                            {c.x,c.y+35}, {c.x-33,c.y+18}, {c.x-33,c.y-17}};
-        draw->AddPolyline(outline, 6, ink, ImDrawFlags_Closed, 2);
-        draw->AddLine(outline[1], c, ink, 2);
-        draw->AddLine(outline[5], c, ink, 2);
-        draw->AddLine(outline[3], c, ink, 2);
-        const char* tip = "Create a root object to begin";
-        draw->AddText({c.x - ui::CalcTextSize(tip).x / 2, c.y + 54}, subdued, tip);
+    const bool enabled = focused && e.draft.edit == Edit::none &&
+                         !ui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+    title_drag(ws, layout, actions, enabled);
+    const auto size = ui::GetIO().DisplaySize;
+    if (actions.arranging)
+        layout = ws.columns.arrange(size.x, size.y, ui::GetFontSize());
+    title_strip(ws, layout, enabled);
+    actions.arranging |= ws.pressed.has_value();
+    if (e.reset_sidebar) {
+        ws.collapsed.clear();
+        ws.reset_tree = ws.reset_inspector = true;
+        e.reset_sidebar = false;
     }
-    if (!warning.empty())
-        draw->AddText({18, layout.top + 42}, ui::GetColorU32(amber), warning.c_str());
-    draw->PopClipRect();
+    for (Panel p : {hierarchy_panel, inspector_panel}) {
+        const auto r = layout.bodies[p];
+        if (r.width() <= 0 || r.height() <= 0)
+            continue;
+        bool& reset = p == hierarchy_panel ? ws.reset_tree : ws.reset_inspector;
+        if (reset)
+            ui::SetNextWindowScroll({0, 0});
+        begin_window(p == hierarchy_panel ? "Object list" : "Properties", r, {10, 10}, true);
+        reset = false;
+        ui::PushID(e.generation);
+        if (p == hierarchy_panel)
+            tree_panel(e, ws);
+        else
+            properties(e, ws, actions, worlds);
+        ui::PopID();
+        ui::End();
+    }
+    if (layout.footer.height() > 0) {
+        begin_window("Shortcuts", layout.footer, {12, 6});
+        ui::TextDisabled("WASD  Move      Q/E  Height      RMB  Look      Drag  Orbit      Wheel  Zoom      R  Reset");
+        if (size.x > 46 * ui::GetFontSize()) {
+            ui::SameLine(0, 22);
+            ui::TextDisabled("F  Focus      G  Grid");
+        }
+        ui::End();
+    }
 }
 
 } // namespace editor
