@@ -1,6 +1,10 @@
 #include "panels.hpp"
 
 #include "viewport.hpp"
+#ifdef ARCHETRA_EDITOR_PLAY
+#include "frame_clock.hpp"
+#include "instance.hpp"
+#endif
 
 #include <archetra/platform_glfw/native.hpp>
 
@@ -10,6 +14,7 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
+#include <memory>
 #include <iostream>
 #include <stdexcept>
 
@@ -45,8 +50,18 @@ struct Interface {
     }
 };
 
+struct PlaySession {
+    Camera camera;
+#ifdef ARCHETRA_EDITOR_PLAY
+    scene_runtime::Instance instance;
+    scene_runtime::FrameClock clock;
+    PlaySession(const Camera& view, const scene::Document& document)
+        : camera(view), instance(document) {}
+#endif
+};
+
 std::string render(const Editor& editor, const Camera& camera, const Viewport& viewport,
-                   std::span<const math::Mat4> worlds, float aspect, bool guides)
+                   std::span<const math::Mat4> worlds, float aspect, bool guides, const PlaySession* play)
 {
     const auto clip = camera.clip(aspect);
     if (!clip || !scene_view::finite(*clip))
@@ -58,8 +73,15 @@ std::string render(const Editor& editor, const Camera& camera, const Viewport& v
             warning = "Clip transform out of range for #" + std::to_string(id.value);
             return;
         }
-        viewport.draw(matrix, id == editor.selection);
+        viewport.draw(matrix, !play && id == editor.selection);
     };
+#ifdef ARCHETRA_EDITOR_PLAY
+    if (play) {
+        for (const auto& cube : play->instance.cubes())
+            draw(cube.id, cube.world);
+        return warning;
+    }
+#endif
     const auto objects = editor.document.objects();
     for (std::size_t i = 0; i < objects.size(); ++i) {
         const auto& object = objects[i];
@@ -89,10 +111,15 @@ void run()
     Navigation navigation;
     Editor editor;
     Camera camera;
+    std::unique_ptr<PlaySession> play;
+    std::string play_error;
+    bool toggle_play = false;
     while (!editor.done) {
         session.poll_events();
         if (window.should_close()) {
             glfwSetWindowShouldClose(handle, GLFW_FALSE);
+            toggle_play = false;
+            play.reset();
             editor.begin(Edit::close);
             if (editor.draft.edit == Edit::close && !editor.dirty)
                 break;
@@ -104,6 +131,10 @@ void run()
         glfwGetWindowSize(handle, &width, &height);
         if (!framebuffer.width || !framebuffer.height || !width || !height) {
             navigation = {};
+#ifdef ARCHETRA_EDITOR_PLAY
+            if (play)
+                play->clock.suspend();
+#endif
             workspace.pressed.reset();
             session.wait_events();
             continue;
@@ -116,26 +147,67 @@ void run()
         const auto generation = editor.generation;
         const bool pending = editor.draft.edit != Edit::none;
         const bool popup = ui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
-        dialog(editor);
+        if (!play)
+            dialog(editor);
         if (editor.generation != generation)
             camera = {};
+        if (pending)
+            play_error.clear();
 
-        // Dialogs have committed. The remaining controls may start a draft but cannot mutate the document.
-        const auto worlds = editor.document.world_transforms();
         const auto size = ui::GetIO().DisplaySize;
-        auto layout = workspace.columns.arrange(size.x, size.y, ui::GetFontSize());
+        const auto arrange = [&] {
+            return workspace.columns.arrange(size.x, size.y, ui::GetFontSize(), bool(play));
+        };
+        const auto pixels = [&](const Layout& layout) {
+            return viewport_pixels(layout.bodies[scene_panel], size.x, size.y, framebuffer.width, framebuffer.height);
+        };
+        Layout layout;
+        Pixels area{};
+        bool suppress_input = pending || toggle_play || !focused;
+        bool empty = editor.document.objects().empty();
+#ifdef ARCHETRA_EDITOR_PLAY
+        try {
+            if (toggle_play) {
+                play_error.clear();
+                if (play)
+                    play.reset();
+                else
+                    play = std::make_unique<PlaySession>(camera, editor.document);
+            }
+            if (play) {
+                layout = arrange();
+                area = pixels(layout);
+                if (area)
+                    play->instance.advance(play->clock.elapsed());
+                else
+                    play->clock.suspend();
+                empty = play->instance.cubes().empty();
+            }
+        } catch (const std::exception& error) {
+            play.reset();
+            suppress_input = true;
+            play_error = std::string("Play failed. ") + error.what();
+        }
+#endif
+        // Dialogs have committed. The remaining controls may start a draft but cannot mutate the document.
+        const auto worlds = play ? std::vector<math::Mat4>{} : editor.document.world_transforms();
+        if (!play)
+            layout = arrange();
         Actions actions;
-        toolbar(editor, workspace, actions, layout.toolbar);
-        panels(editor, workspace, layout, actions, focused, worlds);
-        const auto area = viewport_pixels(layout.bodies[scene_panel], size.x, size.y, framebuffer.width, framebuffer.height);
-        const bool suppress_input = pending || !focused;
+        toolbar(editor, workspace, actions, bool(play), layout.toolbar);
+        // Switch before drawing the next toolbar so it always matches the active viewport.
+        toggle_play = actions.toggle_play;
+        panels(editor, workspace, layout, actions, bool(play), focused, worlds);
+        if (!play)
+            area = pixels(layout);
+        auto& active = play ? play->camera : camera;
         if (actions.reset && !suppress_input)
-            camera = {};
-        if (suppress_input || popup || actions.reset || !area || actions.arranging ||
+            active = {};
+        if (suppress_input || popup || actions.reset || toggle_play || !area || actions.arranging ||
             editor.draft.edit != Edit::none || ui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
             navigation = {};
         else
-            navigation.update(camera, layout.bodies[scene_panel], workspace, actions);
+            navigation.update(active, layout.bodies[scene_panel], workspace, actions, bool(play));
         if (!suppress_input && actions.focus && editor.selection) {
             const auto& m = worlds[editor.document.find(*editor.selection) - editor.document.objects().data()];
             camera.target = {m(0,3), m(1,3), m(2,3)};
@@ -144,13 +216,13 @@ void run()
         std::string warning;
         if (area) {
             viewport.begin(area, workspace.appearance.dark);
-            warning = render(editor, camera, viewport, worlds, float(area.width) / float(area.height),
-                             workspace.grid);
+            warning = render(editor, active, viewport, worlds, float(area.width) / float(area.height),
+                             workspace.grid, play.get());
             viewport.finish(framebuffer.width, framebuffer.height);
         } else {
             (void)gl::begin_frame(framebuffer.width, framebuffer.height, {});
         }
-        overlays(workspace, layout, camera, editor.document.objects().empty(), warning);
+        overlays(workspace, layout, active, bool(play), empty, play_error.empty() ? warning : play_error);
         ui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ui::GetDrawData());
         window.swap_buffers();

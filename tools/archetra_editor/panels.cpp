@@ -86,24 +86,25 @@ void fonts(Appearance& look)
             look.size = size;
 }
 
-void commands(Editor& e, Workspace& ws, Actions& actions, bool compact)
+void commands(Editor& e, Workspace& ws, Actions& actions, bool playing, bool compact)
 {
     const auto command = [compact](const char* name, float width = 0) {
         if (compact)
             return ui::MenuItem(name);
-        const bool pressed = ui::Button(name, {width, 0});
         ui::SameLine();
-        return pressed;
+        return ui::Button(name, {width, 0});
     };
-    const float width = std::max(72.f, ui::GetFontSize() * 3.5f);
-    if (command("Open", width))
-        e.begin(Edit::open);
-    if (command("Save", width))
-        e.begin(Edit::save);
-    if (command("Save As", width + 16))
-        e.begin(Edit::save_as);
+    if (!playing) {
+        const float width = std::max(72.f, ui::GetFontSize() * 3.5f);
+        if (command("Open", width))
+            e.begin(Edit::open);
+        if (command("Save", width))
+            e.begin(Edit::save);
+        if (command("Save As", width + 16))
+            e.begin(Edit::save_as);
+    }
     actions.reset = command("Reset view");
-    if (command("Reset layout")) {
+    if (!playing && command("Reset layout")) {
         ws.columns = {};
         actions.arranging = true;
     }
@@ -197,7 +198,7 @@ void title_drag(Workspace& ws, const Layout& layout, Actions& actions, bool enab
     }
 }
 
-void title_strip(Workspace& ws, const Layout& layout, bool enabled)
+void title_strip(Workspace& ws, const Layout& layout, bool playing, bool enabled)
 {
     ui::PushStyleColor(ImGuiCol_WindowBg, ui::GetStyleColorVec4(ImGuiCol_TitleBg));
     for (Panel p : ws.columns.order) {
@@ -205,27 +206,29 @@ void title_strip(Workspace& ws, const Layout& layout, bool enabled)
         if (r.width() <= 0 || r.height() <= 0)
             continue;
         begin_window(titles[p], r, {0, 0});
-        const bool grid = p == scene_panel && r.width() >= 200;
+        const bool grid = !playing && p == scene_panel && r.width() >= 200;
         const float grip = r.width() - (grid ? 100 : 0);
         const float y = (r.top + r.bottom) / 2;
         auto* draw = ui::GetWindowDrawList();
-        ui::InvisibleButton("Move", {grip, r.height()});
-        if (enabled && ui::IsItemActivated()) {
-            ws.pressed = p;
-            ws.dragging = false;
+        if (!playing) {
+            ui::InvisibleButton("Move", {grip, r.height()});
+            if (enabled && ui::IsItemActivated()) {
+                ws.pressed = p;
+                ws.dragging = false;
+            }
+            if (enabled && (ui::IsItemHovered() || ws.pressed == p)) {
+                ui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+                draw->AddRectFilled({r.left + 1, r.top + 1}, {r.left + grip - 1, r.bottom - 1},
+                                    ui::GetColorU32(ws.pressed == p ? ImGuiCol_Header : ImGuiCol_HeaderHovered));
+            }
+            for (int row : {-1, 0, 1})
+                for (float dx : {12.f, 17.f})
+                    draw->AddCircleFilled({r.left + dx, y + row * 5.f}, 1.4f, ui::GetColorU32(ImGuiCol_TextDisabled));
+            if (p != scene_panel)
+                arrow(r.left + 35, y, ws.columns.open[p]);
         }
-        if (enabled && (ui::IsItemHovered() || ws.pressed == p)) {
-            ui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
-            draw->AddRectFilled({r.left + 1, r.top + 1}, {r.left + grip - 1, r.bottom - 1},
-                                ui::GetColorU32(ws.pressed == p ? ImGuiCol_Header : ImGuiCol_HeaderHovered));
-        }
-        for (int row : {-1, 0, 1})
-            for (float dx : {12.f, 17.f})
-                draw->AddCircleFilled({r.left + dx, y + row * 5.f}, 1.4f, ui::GetColorU32(ImGuiCol_TextDisabled));
-        if (p != scene_panel)
-            arrow(r.left + 35, y, ws.columns.open[p]);
-        const float offset = p == scene_panel ? 29.f : 49.f;
-        const char* label = titles[p];
+        const float offset = playing ? 12.f : p == scene_panel ? 29.f : 49.f;
+        const char* label = playing ? "Playback" : titles[p];
         const float size = ui::GetFontSize();
         draw->AddText(ws.appearance.face().strong, size, {r.left + offset, r.top + 8},
                       ui::GetColorU32(ImGuiCol_Text), label,
@@ -245,7 +248,7 @@ void title_strip(Workspace& ws, const Layout& layout, bool enabled)
 
 } // namespace
 
-void toolbar(Editor& e, Workspace& ws, Actions& actions, Rect rect)
+void toolbar(Editor& e, Workspace& ws, Actions& actions, bool playing, Rect rect)
 {
     const auto size = ui::GetIO().DisplaySize;
     const float font = ui::GetFontSize();
@@ -262,19 +265,30 @@ void toolbar(Editor& e, Workspace& ws, Actions& actions, Rect rect)
         ui::SameLine(148);
     }
     ui::BeginDisabled(e.draft.edit != Edit::none || ws.pressed.has_value());
+#ifdef ARCHETRA_EDITOR_PLAY
+    actions.toggle_play = ui::Button(playing ? "Stop" : "Play", {72, 0});
+#else
+    ui::BeginDisabled();
+    ui::Button("Play", {72, 0});
+    ui::EndDisabled();
+    if (ui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ui::SetTooltip("Enable ARCHETRA_BUILD_ECS to use Play.");
+#endif
     const auto file = (e.dirty ? "* " : "") + (e.path.empty() ? std::string("Untitled") : utf8(e.path.filename()));
     if (compact) {
+        ui::SameLine();
         if (ui::Button("Menu"))
             ui::OpenPopup("Commands");
         if (ui::BeginPopup("Commands")) {
-            commands(e, ws, actions, true);
-            ui::MenuItem("Grid", nullptr, &ws.grid);
+            commands(e, ws, actions, playing, true);
+            if (!playing)
+                ui::MenuItem("Grid", nullptr, &ws.grid);
             ui::Separator();
             settings(ws.appearance, true);
             ui::EndPopup();
         }
     } else {
-        commands(e, ws, actions, false);
+        commands(e, ws, actions, playing, false);
     }
     const float x = ui::GetItemRectMax().x + 20;
     const float end = size.x - (compact ? 10 : 226);
@@ -294,43 +308,45 @@ void toolbar(Editor& e, Workspace& ws, Actions& actions, Rect rect)
     ui::End();
 }
 
-void panels(Editor& e, Workspace& ws, Layout& layout, Actions& actions,
+void panels(Editor& e, Workspace& ws, Layout& layout, Actions& actions, bool playing,
             bool focused, std::span<const math::Mat4> worlds)
 {
-    const bool enabled = focused && e.draft.edit == Edit::none &&
+    const bool enabled = !playing && focused && e.draft.edit == Edit::none &&
                          !ui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
     title_drag(ws, layout, actions, enabled);
     const auto size = ui::GetIO().DisplaySize;
     if (actions.arranging)
-        layout = ws.columns.arrange(size.x, size.y, ui::GetFontSize());
-    title_strip(ws, layout, enabled);
+        layout = ws.columns.arrange(size.x, size.y, ui::GetFontSize(), playing);
+    title_strip(ws, layout, playing, enabled);
     actions.arranging |= ws.pressed.has_value();
     if (e.reset_sidebar) {
         ws.collapsed.clear();
         ws.reset_tree = ws.reset_inspector = true;
         e.reset_sidebar = false;
     }
-    for (Panel p : {hierarchy_panel, inspector_panel}) {
-        const auto r = layout.bodies[p];
-        if (r.width() <= 0 || r.height() <= 0)
-            continue;
-        bool& reset = p == hierarchy_panel ? ws.reset_tree : ws.reset_inspector;
-        if (reset)
-            ui::SetNextWindowScroll({0, 0});
-        begin_window(p == hierarchy_panel ? "Object list" : "Properties", r, {10, 10}, true);
-        reset = false;
-        ui::PushID(e.generation);
-        if (p == hierarchy_panel)
-            tree_panel(e, ws);
-        else
-            properties(e, ws, actions, worlds);
-        ui::PopID();
-        ui::End();
+    if (!playing) {
+        for (Panel p : {hierarchy_panel, inspector_panel}) {
+            const auto r = layout.bodies[p];
+            if (r.width() <= 0 || r.height() <= 0)
+                continue;
+            bool& reset = p == hierarchy_panel ? ws.reset_tree : ws.reset_inspector;
+            if (reset)
+                ui::SetNextWindowScroll({0, 0});
+            begin_window(p == hierarchy_panel ? "Object list" : "Properties", r, {10, 10}, true);
+            reset = false;
+            ui::PushID(e.generation);
+            if (p == hierarchy_panel)
+                tree_panel(e, ws);
+            else
+                properties(e, ws, actions, worlds);
+            ui::PopID();
+            ui::End();
+        }
     }
     if (layout.footer.height() > 0) {
         begin_window("Shortcuts", layout.footer, {12, 6});
         ui::TextDisabled("WASD  Move      Q/E  Height      RMB  Look      Drag  Orbit      Wheel  Zoom      R  Reset");
-        if (size.x > 46 * ui::GetFontSize()) {
+        if (!playing && size.x > 46 * ui::GetFontSize()) {
             ui::SameLine(0, 22);
             ui::TextDisabled("F  Focus      G  Grid");
         }

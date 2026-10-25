@@ -45,7 +45,7 @@ void workspace()
 {
     Columns columns;
     do {
-        const auto layout = columns.arrange(1280, 820, 20);
+        const auto layout = columns.arrange(1280, 820, 20, false);
         float left = 0;
         for (Panel p : columns.order) {
             const auto body = layout.bodies[p];
@@ -55,7 +55,7 @@ void workspace()
         }
         check(left == 1280 && layout.bodies[scene_panel].width() == 694, "scene remainder");
         columns.open[hierarchy_panel] = columns.open[inspector_panel] = false;
-        const auto folded = columns.arrange(1280, 820, 20);
+        const auto folded = columns.arrange(1280, 820, 20, false);
         for (Panel p : columns.order)
             check(folded.hit(folded.titles[p].left, 60) == p, "folded title lost");
         check(folded.bodies[scene_panel].width() == 1280, "folded view");
@@ -64,6 +64,9 @@ void workspace()
         columns.swap(hierarchy_panel, inspector_panel);
     } while (std::next_permutation(columns.order.begin(), columns.order.end()));
 
+    const auto play = columns.arrange(500, 50, 24, true);
+    check(play.bodies[scene_panel].width() == 500 &&
+          !viewport_pixels(play.bodies[scene_panel], 500, 50, 750, 75), "zero-height playback");
     const auto pixels = viewport_pixels({3, 5, 12, 17}, 20, 20, 30, 30);
     check(pixels.x == 5 && pixels.y == 4 && pixels.width == 13 && pixels.height == 18,
           "round edges before subtracting, GL origin");

@@ -28,7 +28,7 @@ std::optional<Panel> Layout::hit(float x, float y) const
     return {};
 }
 
-Layout Columns::arrange(float width, float height, float font) const
+Layout Columns::arrange(float width, float height, float font, bool playing) const
 {
     const float bar = std::min(height, font + 26);
     const float top = std::min(height, bar + font + 16);
@@ -36,6 +36,12 @@ Layout Columns::arrange(float width, float height, float font) const
     Layout layout;
     layout.toolbar = {0, 0, width, bar};
     layout.footer = {0, bottom, width, height};
+    if (playing) {
+        layout.titles[scene_panel] = {0, bar, width, top};
+        layout.bodies[scene_panel] = {0, top, width, bottom};
+        return layout;
+    }
+
     const float extra = std::max(0.f, font - 20);
     const bool compact = width < 870 + 25 * extra;
     const float tree = std::min(258 + 10 * extra, std::floor(width * (compact ? .40f : .32f)));

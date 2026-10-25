@@ -33,7 +33,7 @@ struct Columns {
     std::array<Panel, 3> order{hierarchy_panel, scene_panel, inspector_panel};
     std::array<bool, 3> open{true, true, true};
 
-    Layout arrange(float width, float height, float font) const;
+    Layout arrange(float width, float height, float font, bool playing) const;
     void swap(Panel source, Panel destination);
 };
 

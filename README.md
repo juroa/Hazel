@@ -16,6 +16,8 @@
 
 Modular C++20 libraries for 3D scenes, ECS, transforms, and OpenGL 3.3 and Vulkan 1.3 rendering, with a small ImGui scene editor and CLI runner.
 
+![Archetra Scene Editor](docs/editor.jpg)
+
 ## Build
 
 Needs CMake 3.28+, Ninja, C++20 and C compilers, and an OpenGL 3.3+ driver. GLFW 3.4 is fetched automatically (`-DFETCHCONTENT_SOURCE_DIR_GLFW=/path/to/glfw-3.4` offline; see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)).
@@ -40,7 +42,7 @@ cmake --build build-tools
 ./build-tools/tools/archetra_runner/archetra_runner path/to/scene.scene gl
 ```
 
-[archetra_editor](tools/archetra_editor/main.cpp) gives you a hierarchy tree, an OpenGL viewport (left-drag orbit, wheel zoom, right-drag + `WASDQE` fly, `F` focus, `R` reset, `G` grid and axes), a transform and reparent inspector, draggable and foldable side panels, themes, and font scaling.
+[archetra_editor](tools/archetra_editor/main.cpp) gives you a hierarchy tree, an OpenGL viewport (left-drag orbit, wheel zoom, right-drag + `WASDQE` fly, `F` focus, `R` reset, `G` grid and axes), a transform and reparent inspector, movable panels, and themes. When `ECS` is enabled, `Play` runs a throwaway runtime copy of the open scene so you can preview motion without touching unsaved edits; `Stop` puts the editor state back.
 
 [archetra_runner](tools/archetra_runner/main.cpp) loads a `.scene` file read-only and runs the root-oscillation loop on `gl` or `vk` (`--validate` or `--sync`).
 

@@ -22,6 +22,10 @@ endif()
 archetra_enable_warnings(archetra_editor)
 target_link_libraries(archetra_editor PRIVATE
     Archetra::Scene Archetra::PlatformGLFW Archetra::RenderGL glfw editor_imgui OpenGL::GL)
+if(ARCHETRA_BUILD_ECS)
+    target_link_libraries(archetra_editor PRIVATE scene_runtime)
+    target_compile_definitions(archetra_editor PRIVATE ARCHETRA_EDITOR_PLAY)
+endif()
 
 if(ARCHETRA_BUILD_TESTS)
     add_executable(editor_checks ../../tests/editor_checks.cpp editing.cpp workspace.cpp)

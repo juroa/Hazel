@@ -38,23 +38,23 @@ struct Workspace {
 };
 
 struct Actions {
-    bool reset{}, focus{}, arranging{};
+    bool toggle_play{}, reset{}, focus{}, arranging{};
 };
 
 struct Navigation {
     int button = -1;
     std::array<bool, 6> held{};
-    void update(Camera&, Rect, Workspace&, Actions&);
+    void update(Camera&, Rect, Workspace&, Actions&, bool playing);
 };
 
-void toolbar(Editor&, Workspace&, Actions&, Rect);
+void toolbar(Editor&, Workspace&, Actions&, bool playing, Rect);
 void arrow(float x, float y, bool expanded);
 void tree_panel(Editor&, Workspace&);
 void properties(Editor&, Workspace&, Actions&, std::span<const math::Mat4>);
 void dialog(Editor&);
-void panels(Editor&, Workspace&, Layout&, Actions&, bool focused,
+void panels(Editor&, Workspace&, Layout&, Actions&, bool playing, bool focused,
             std::span<const math::Mat4> worlds);
-void overlays(const Workspace&, const Layout&, const Camera&, bool empty,
+void overlays(const Workspace&, const Layout&, const Camera&, bool playing, bool empty,
               const std::string& warning);
 
 } // namespace editor

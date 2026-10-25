@@ -6,7 +6,7 @@
 namespace editor {
 namespace ui = ImGui;
 
-void Navigation::update(Camera& camera, Rect scene, Workspace& ws, Actions& actions)
+void Navigation::update(Camera& camera, Rect scene, Workspace& ws, Actions& actions, bool playing)
 {
     const auto& io = ui::GetIO();
     const bool inside = scene.contains(io.MousePos.x, io.MousePos.y) && !io.WantCaptureMouse;
@@ -21,7 +21,7 @@ void Navigation::update(Camera& camera, Rect scene, Workspace& ws, Actions& acti
         *this = {};
         return;
     }
-    if (keyboard) {
+    if (keyboard && !playing) {
         actions.focus |= ui::IsKeyPressed(ImGuiKey_F, false);
         if (ui::IsKeyPressed(ImGuiKey_G, false))
             ws.grid = !ws.grid;
@@ -39,7 +39,7 @@ void Navigation::update(Camera& camera, Rect scene, Workspace& ws, Actions& acti
     }
     camera.distance = std::clamp(camera.distance * std::exp(-io.MouseWheel * 0.13f), 0.3f, 500.f);
 
-    // Only a fresh press in this viewport can start motion after input capture.
+    // Only a fresh press in this viewport can start motion after capture or a mode change.
     constexpr ImGuiKey keys[]{ImGuiKey_W, ImGuiKey_S, ImGuiKey_D, ImGuiKey_A, ImGuiKey_E, ImGuiKey_Q};
     for (std::size_t i = 0; i < held.size(); ++i)
         held[i] = keyboard && ui::IsKeyDown(keys[i]) && (held[i] || ui::IsKeyPressed(keys[i], false));
@@ -82,16 +82,16 @@ void compass(ImDrawList& draw, Rect scene, const Camera& camera, ImFont* font)
 
 } // namespace
 
-void overlays(const Workspace& ws, const Layout& layout, const Camera& camera,
+void overlays(const Workspace& ws, const Layout& layout, const Camera& camera, bool playing,
               bool empty, const std::string& warning)
 {
     const auto scene = layout.bodies[scene_panel];
     auto& draw = *ui::GetBackgroundDrawList();
     draw.PushClipRect({scene.left, scene.top}, {scene.right, scene.bottom});
-    if (scene.width() >= 220 && scene.height() >= 245)
+    if (!playing && scene.width() >= 220 && scene.height() >= 245)
         compass(draw, scene, camera, ws.appearance.face().strong);
     if (empty) {
-        const auto* hint = "Create a root object to begin";
+        const auto* hint = playing ? "No cubes to draw" : "Create a root object to begin";
         const auto size = ui::CalcTextSize(hint);
         if (scene.width() > size.x + 24) {
             const float x = scene.left + (scene.width() - size.x) / 2;

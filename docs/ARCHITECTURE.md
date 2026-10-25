@@ -70,4 +70,6 @@ Open the window with `ClientApi::none`; the caller owns `VkInstance` and `VkSurf
 
 [archetra_editor](../tools/archetra_editor/main.cpp) runs Dear ImGui over an OpenGL window and stages dialog edits in drafts ([editing.cpp](../tools/archetra_editor/editing.cpp)) before touching `scene::Document`. Transform edits scale existing local basis columns and apply parent-space X, Y, Z rotations so non-uniform scale or shear survives incremental tweaks.
 
-[workspace.cpp](../tools/archetra_editor/workspace.cpp) handles the three movable and foldable panel columns and maps the center pane to pixel coordinates for an offset `glViewport`. Both the 3D [viewport](../tools/archetra_editor/viewport.cpp) (with depth-tested grid and axis lines) and the [inspector](../tools/archetra_editor/inspector.cpp) read from one `world_transforms()` snapshot per frame.
+[workspace.cpp](../tools/archetra_editor/workspace.cpp) handles the three movable and foldable panel columns and maps the center pane to pixel coordinates for an offset `glViewport`. Both the 3D [viewport](../tools/archetra_editor/viewport.cpp) and the [inspector](../tools/archetra_editor/inspector.cpp) read from one `world_transforms()` snapshot per frame.
+
+When built with `ECS`, `Play` spins up a separate `scene_runtime::Instance` and camera from the in-memory document while hiding the side panels and grid. `Stop` drops the runtime world and puts the edited document, selection, and camera back.
